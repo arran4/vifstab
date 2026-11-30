@@ -19,6 +19,10 @@ Additionally, `vifstab` can maintain RCS revisions of saved content. This is not
 
 Findings have info, warning, security and error levels. Info is non-blocking; warnings, security findings and errors fail verification. Editing prompts on blocking findings, and the caller can explicitly override them. Unavailable observations are not proof of absence. Validation does not guarantee successful boot or safe filesystem contents.
 
+Saves preserve a configured symlink and replace its resolved regular-file target. Broken links, loops and missing parent directories are rejected.
+
+Detected stale edits refuse the save and retain an edited recovery copy. This is optimistic conflict detection, not a transaction against unrelated writers.
+
 ## OPTIONS
 **--backup-dir**="": Directory to store RCS backups. If omitted, it uses `$XDG_CACHE_HOME/vifstab` or the caller's user-cache directory plus `/vifstab` (normally `$HOME/.cache/vifstab`). If that directory cannot be determined, editing requires an explicit `--backup-dir`; there is no `/tmp/.vifstab` fallback.
 
@@ -69,6 +73,8 @@ and order. See docs/MOUNT-OPTIONS.md in the source distribution.
 ## USER AND GROUP OBSERVATIONS
 
 A matching local passwd/group record can establish presence. Unavailable or unmatched local account observations remain unknown; explicit provider/cache observations may establish absence. Numeric ID syntax is checked independently.
+
+**--metadata-policy**: `strict` (default), `supported`, or `best-effort`. Strict refuses replacement if target metadata cannot be preserved; supported permits unavailable xattr support; best-effort warns about metadata that could not be preserved.
 
 Unknown x-, X- and x-systemd. mount options produce nonblocking unverified
 information. Known generic extension value shapes are checked, including octal
