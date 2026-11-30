@@ -437,7 +437,7 @@ func commitEditSnapshot(cfg config.Config, content []byte, blockingValidationPas
 		for _, w := range res.Warnings {
 			fmt.Printf("warning: %s\n", w)
 		}
-		sysErr = handlePostSaveSystemd(cfg, deps.Systemd, blockingValidationPassed)
+		sysErr = handlePostSaveSystemd(cfg, deps.Systemd, blockingValidationPassed && res.Err == nil)
 	}
 
 	return res, errors.Join(res.Err, sysErr)
