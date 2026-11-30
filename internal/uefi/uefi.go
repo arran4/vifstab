@@ -3,6 +3,7 @@ package uefi
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,15 +14,15 @@ import (
 )
 
 type EFIInfo struct {
-	DevicePath     string
-	UUID           string
-	PartUUID       string
-	MountPoint     string
-	IsFAT          bool
-	IsESP          bool
-	HasEFITree     *bool
-	NVRAMRefs      *[]NVRAMRef
-	BootedMatch    *bool
+	DevicePath  string
+	UUID        string
+	PartUUID    string
+	MountPoint  string
+	IsFAT       *bool // nil when filesystem-type metadata is unavailable
+	IsESP       *bool // nil when GPT-type metadata is missing or malformed
+	HasEFITree  *bool
+	NVRAMRefs   *[]NVRAMRef
+	BootedMatch *bool
 }
 
 type NVRAMRef struct {
@@ -37,8 +38,8 @@ type EFIProvider interface {
 
 type ActualEFIProvider struct{}
 
-func (ActualEFIProvider) Stat(name string) (fs.FileInfo, error) { return os.Stat(name) }
-func (ActualEFIProvider) ReadFile(name string) ([]byte, error) { return os.ReadFile(name) }
+func (ActualEFIProvider) Stat(name string) (fs.FileInfo, error)      { return os.Stat(name) }
+func (ActualEFIProvider) ReadFile(name string) ([]byte, error)       { return os.ReadFile(name) }
 func (ActualEFIProvider) ReadDir(name string) ([]fs.DirEntry, error) { return os.ReadDir(name) }
 
 func Analyze(api rules.API, efiProv EFIProvider, dev string, mountPoint string) (*EFIInfo, error) {
@@ -63,12 +64,14 @@ func Analyze(api rules.API, efiProv EFIProvider, dev string, mountPoint string) 
 		MountPoint: mountPoint,
 	}
 
-	if matched.FSType == "vfat" || matched.FSType == "fat" || matched.FSType == "msdos" {
-		info.IsFAT = true
+	if strings.TrimSpace(matched.FSType) != "" {
+		isFAT := matched.FSType == "vfat" || matched.FSType == "fat" || matched.FSType == "msdos"
+		info.IsFAT = &isFAT
 	}
 
-	if strings.EqualFold(matched.PartType, "c12a7328-f81f-11d2-ba4b-00a0c93ec93b") {
-		info.IsESP = true
+	if canonicalGUID(matched.PartType) {
+		isESP := strings.EqualFold(matched.PartType, "c12a7328-f81f-11d2-ba4b-00a0c93ec93b")
+		info.IsESP = &isESP
 	}
 
 	if mountPoint != "" {
@@ -169,34 +172,30 @@ func Analyze(api rules.API, efiProv EFIProvider, dev string, mountPoint string) 
 	return info, nil
 }
 
+// Kernel/udev GPT type observations use the canonical GUID representation.
+// Reject malformed observations before making any definite role assertion.
+func canonicalGUID(s string) bool {
+	if len(s) != 36 || s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
+		return false
+	}
+	_, err := parseUUID(s)
+	return err == nil
+}
+
 func parseUUID(s string) ([]byte, error) {
 	s = strings.ReplaceAll(s, "-", "")
 	if len(s) != 32 {
 		return nil, fmt.Errorf("invalid UUID length")
 	}
 
-	b := make([]byte, 16)
-	var d1 uint32
-	var d2, d3 uint16
-	var d4_0, d4_1, d4_2, d4_3, d4_4, d4_5, d4_6, d4_7 uint8
-
-	_, err := fmt.Sscanf(s, "%08x%04x%04x%02x%02x%02x%02x%02x%02x%02x%02x",
-		&d1, &d2, &d3, &d4_0, &d4_1, &d4_2, &d4_3, &d4_4, &d4_5, &d4_6, &d4_7)
+	b, err := hex.DecodeString(s)
 	if err != nil {
 		return nil, err
 	}
-
-	binary.LittleEndian.PutUint32(b[0:4], d1)
-	binary.LittleEndian.PutUint16(b[4:6], d2)
-	binary.LittleEndian.PutUint16(b[6:8], d3)
-	b[8] = d4_0
-	b[9] = d4_1
-	b[10] = d4_2
-	b[11] = d4_3
-	b[12] = d4_4
-	b[13] = d4_5
-	b[14] = d4_6
-	b[15] = d4_7
+	// EFI GUIDs encode the first three fields in little-endian order.
+	binary.LittleEndian.PutUint32(b[0:4], binary.BigEndian.Uint32(b[0:4]))
+	binary.LittleEndian.PutUint16(b[4:6], binary.BigEndian.Uint16(b[4:6]))
+	binary.LittleEndian.PutUint16(b[6:8], binary.BigEndian.Uint16(b[6:8]))
 
 	return b, nil
 }
@@ -330,7 +329,9 @@ func FormatReport(info *EFIInfo, originalSource string) string {
 	fmt.Fprintf(&sb, "  UUID:     %s\n", info.UUID)
 	fmt.Fprintf(&sb, "  PARTUUID: %s\n", info.PartUUID)
 
-	if info.IsESP {
+	if info.IsESP == nil {
+		sb.WriteString("  GPT role: unknown\n")
+	} else if *info.IsESP {
 		sb.WriteString("  GPT role: EFI System Partition\n")
 	} else {
 		sb.WriteString("  GPT role: Not ESP\n")
