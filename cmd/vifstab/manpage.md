@@ -191,4 +191,4 @@ platform limits. Generated verification, static input, capture and replay share 
 
 ## USER AND GROUP OBSERVATIONS
 
-Numeric UID/GID mount options must be between `0` and `4294967294`. Explicitly supported filesystem enum alternatives remain valid. A structurally valid matching local passwd/group record establishes presence; missing, unreadable, malformed or unmatched local data leaves account availability unknown because NSS may use other sources. Unknown and permission-denied observations produce informational diagnostics. Explicit provider/cache observations may still establish absence. No additional account-discovery command or NSS lookup is performed.
+A matching local passwd/group record can establish presence. Unavailable or unmatched local account observations remain unknown; explicit provider/cache observations may establish absence. Numeric ID syntax is checked independently.
