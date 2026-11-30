@@ -66,6 +66,10 @@ can inspect every occurrence. This does not by itself validate systemd extension
 or change existing filesystem conflict policies. Formatting keeps option spelling
 and order. See docs/MOUNT-OPTIONS.md in the source distribution.
 
+## USER AND GROUP OBSERVATIONS
+
+A matching local passwd/group record can establish presence. Unavailable or unmatched local account observations remain unknown; explicit provider/cache observations may establish absence. Numeric ID syntax is checked independently.
+
 Unknown x-, X- and x-systemd. mount options produce nonblocking unverified
 information. Known generic extension value shapes are checked, including octal
 mkdir modes, bare X-mount.noloop and a nonempty X-mount.subdir value. Registered

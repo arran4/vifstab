@@ -156,6 +156,10 @@ behaviors.
 Repeated mount-option values are preserved for cross-option checks; see
 [the validation API and its limits](docs/MOUNT-OPTIONS.md).
 
+### User and group observations
+
+Numeric UID/GID options use the source filesystem's supported ID range and enum values. A matching local passwd/group record can establish presence; unavailable or unmatched local data leaves availability unknown because NSS may use other sources. Explicit provider/cache observations can establish absence. See [account observations](docs/ACCOUNT-OBSERVATIONS.md).
+
 Unknown `x-`, `X-` and `x-systemd.` mount options remain accepted with nonblocking
 unverified information. Known extension value shapes are checked; acceptance is
 not proof of helper or systemd behavior. See [extension validation](docs/EXTENSION-OPTIONS.md).
