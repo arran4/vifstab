@@ -44,7 +44,7 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 	}
 	input, closeInput, err := openInput(file)
 	if err != nil {
-		return err
+		return fmt.Errorf("open fstab %q for verification: %w", file, err)
 	}
 	defer closeInput()
 	if capture != "" {
@@ -83,7 +83,7 @@ func openInput(path string) (io.Reader, func(), error) {
 	}
 	f, err := textinput.Open(path)
 	if err != nil {
-		return nil, func() {}, fmt.Errorf("open input: %w", err)
+		return nil, func() {}, err
 	}
 	return f, func() { _ = f.Close() }, nil
 }
@@ -91,7 +91,7 @@ func openInput(path string) (io.Reader, func(), error) {
 func verifySnapshot(path string) error {
 	input, closeInput, err := openInput(path)
 	if err != nil {
-		return fmt.Errorf("failed to open txtar file: %w", err)
+		return fmt.Errorf("open snapshot %q for verification: %w", path, err)
 	}
 	defer closeInput()
 	data, err := txtar.Read(input)
@@ -127,16 +127,16 @@ func writeCapture(path string, data []byte) error {
 	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
-		return fmt.Errorf("open capture output: %w", err)
+		return fmt.Errorf("open capture output %q: %w", path, err)
 	}
 	if _, err := f.Write(data); err != nil {
 		_ = f.Close()
 		_ = os.Remove(path)
-		return fmt.Errorf("write capture output: %w", err)
+		return fmt.Errorf("write capture output %q: %w", path, err)
 	}
 	if err := f.Close(); err != nil {
 		_ = os.Remove(path)
-		return fmt.Errorf("close capture output: %w", err)
+		return fmt.Errorf("close capture output %q: %w", path, err)
 	}
 	return nil
 }
