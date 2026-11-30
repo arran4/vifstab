@@ -4,6 +4,12 @@
 
 `vifstab` is a work-in-progress Linux fstab verifier with a visudo-inspired editing workflow, built-in linting and RCS versioning. It respects `$VISUAL` or `$EDITOR`. Editing, replacement metadata and backup/recovery still have known limitations; validation cannot guarantee a successful boot.
 
+Saving through a symlink updates its resolved regular-file target and preserves the link. Broken links and loops are rejected. See [save behaviour](docs/SAVE-SAFETY.md).
+
+Detected changes to the destination during editing refuse the save and preserve an edited recovery copy. See [save behaviour](docs/SAVE-SAFETY.md).
+
+Save metadata policy defaults to strict; `--metadata-policy supported` permits unavailable xattr support, while `best-effort` reports metadata that could not be preserved.
+
 ## Features
 
 - **Editing:** Validates proposed changes before an intentional save, with known save-safety limitations under review.
