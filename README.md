@@ -156,6 +156,10 @@ behaviors.
 Repeated mount-option values are preserved for cross-option checks; see
 [the validation API and its limits](docs/MOUNT-OPTIONS.md).
 
+### User and group observations
+
+Numeric UID/GID options use the source filesystem's supported ID range and enum values. A matching local passwd/group record can establish presence; unavailable or unmatched local data leaves availability unknown because NSS may use other sources. Explicit provider/cache observations can establish absence. See [account observations](docs/ACCOUNT-OBSERVATIONS.md).
+
 ### Experimental UEFI observations
 
 The explicit `uefi <device> <mountpoint>` command correlates canonical device metadata with firmware observations. Missing filesystem metadata and missing or malformed GPT type metadata remain unknown; the report prints `GPT role: unknown` rather than `Not ESP` without a valid type observation. The optional EFI-directory observation is attempted only for an already-mounted matching device and remains unknown when unavailable. This command does not verify filesystem contents on an unmounted device or guarantee bootability.
