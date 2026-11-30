@@ -41,8 +41,8 @@ During verification and editing, `vifstab` inspects the selected effective targe
 vifstab
 vifstab verify [--file PATH|-] [--static] [--capture FILE|-] [--unredacted]
 vifstab verify --snapshot FILE|-
-vifstab edit [--file PATH] [--backup-dir DIR] [--systemd-reload MODE]
-vifstab format [--file PATH|-] [--in-place|-i] [--backup-dir DIR]
+vifstab edit [--file PATH] [--backup-dir DIR] [--metadata-policy MODE] [--systemd-reload MODE]
+vifstab format [--file PATH|-] [--in-place|-i] [--backup-dir DIR] [--metadata-policy MODE]
 vifstab diagram DEVICE
 vifstab uefi DEVICE MOUNTPOINT
 vifstab manpage [--output vifstab.1]
@@ -71,9 +71,7 @@ Information does not block saving. `--backup-dir` overrides the default
 in-place formatting require an explicit backup directory; there is no shared
 `/tmp` backup fallback. The current RCS history name is `<basename>,v`.
 
-Known editor limitations tracked in #153–#156 include stale concurrent edits,
-symlink replacement, ownership/extended metadata preservation and backup-name
-collisions. Use a separate backup directory for distinct files sharing a basename.
+Saving through a symlink preserves the link and replaces its resolved regular-file target. Detected stale edits refuse replacement and retain an edited recovery copy. Metadata preservation defaults to `strict`; `--metadata-policy supported` permits unavailable xattr support, while `best-effort` reports metadata that could not be preserved. The flag applies to `edit` and `format --in-place`, not read-only formatting. RCS archive naming and recoverability remain under review. See [save behaviour](docs/SAVE-SAFETY.md).
 The save path uses a same-directory temporary file, file sync, atomic rename and
 directory sync. A post-rename error may leave the new content installed even
 though the command returns failure; inspect the diagnostic before retrying.

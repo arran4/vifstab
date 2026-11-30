@@ -12,9 +12,9 @@ vifstab verify [--file PATH|-] [--static] [--capture FILE|-] [--unredacted]
 
 vifstab verify --snapshot FILE|-
 
-vifstab edit [--file PATH] [--backup-dir DIR] [--systemd-reload auto|warn|never]
+vifstab edit [--file PATH] [--backup-dir DIR] [--metadata-policy MODE] [--systemd-reload auto|warn|never]
 
-vifstab format [--file PATH|-] [--in-place|-i] [--backup-dir DIR]
+vifstab format [--file PATH|-] [--in-place|-i] [--backup-dir DIR] [--metadata-policy MODE]
 
 vifstab diagram DEVICE
 
@@ -37,8 +37,7 @@ currently mounted. Linux is the immediate platform; general Linux 7-series
 compatibility is a development goal and other fstab dialects are future work.
 
 The editor is experimental. Validation cannot prevent every boot failure.
-Known save limitations include concurrent edits, symlink replacement, ownership
-and extended metadata loss, and RCS basename collisions (#153–#156).
+Saving through a symlink preserves the link and replaces its resolved regular-file target. Detected stale edits refuse replacement and retain an edited recovery copy. Metadata preservation defaults to `strict`; `--metadata-policy supported` permits unavailable xattr support, while `best-effort` reports metadata that could not be preserved. The flag applies to `edit` and `format --in-place`, not read-only formatting. RCS archive naming and recoverability remain under review. See docs/SAVE-SAFETY.md.
 Do not describe the current save workflow as production-safe.
 
 ## OPTIONS AND COMMANDS
