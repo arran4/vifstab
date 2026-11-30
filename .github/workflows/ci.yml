@@ -333,7 +333,7 @@ jobs:
         with:
           go-version: '1.26.x'
       - name: Generate distribution license notices
-        run: python3 scripts/update-notices.py
+        run: go run ./internal/cmd/update-notices
       - name: Tag commit for release (workflow_dispatch)
         if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.mode, 'release-') }}
         env:
