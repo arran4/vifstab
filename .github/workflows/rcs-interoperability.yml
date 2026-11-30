@@ -32,4 +32,5 @@ jobs:
       - name: Check independently recoverable configuration history
         env:
           RCS_ORACLE_REQUIRED: '1'
-        run: go test ./internal/editor -run '^TestGNUOracleVersionedSave$' -count=1 -v
+        run: go test ./internal/editor -run '^TestGNUOracle(VersionedSave|AppendExistingArchive) -count=1 -v
+ -count=1 -v
