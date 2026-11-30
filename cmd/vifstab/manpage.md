@@ -76,6 +76,10 @@ A matching local passwd/group record can establish presence. Unavailable or unma
 
 **--metadata-policy**: `strict` (default), `supported`, or `best-effort`. Strict refuses replacement if target metadata cannot be preserved; supported permits unavailable xattr support; best-effort warns about metadata that could not be preserved.
 
+## EXPERIMENTAL UEFI OBSERVATIONS
+
+The explicit `uefi` command correlates device and firmware metadata. Missing filesystem type and missing or malformed GPT type remain unknown. A definite `Not ESP` report requires a structurally valid obtained GPT type; otherwise the report shows `GPT role: unknown`. Optional EFI-directory information is attempted only for an already-mounted matching device, with unavailable results unknown. This is not filesystem-content verification for an unmounted device or a bootability guarantee.
+
 ## SEE ALSO
 `fstab(5)`, `mount(8)`, `rcs(1)`
 

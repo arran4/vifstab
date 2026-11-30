@@ -166,6 +166,10 @@ Repeated mount-option values are preserved for cross-option checks; see
 
 Numeric UID/GID options use the source filesystem's supported ID range and enum values. A matching local passwd/group record can establish presence; unavailable or unmatched local data leaves availability unknown because NSS may use other sources. Explicit provider/cache observations can establish absence. See [account observations](docs/ACCOUNT-OBSERVATIONS.md).
 
+### Experimental UEFI observations
+
+The explicit `uefi <device> <mountpoint>` command correlates canonical device metadata with firmware observations. Missing filesystem metadata and missing or malformed GPT type metadata remain unknown; the report prints `GPT role: unknown` rather than `Not ESP` without a valid type observation. The optional EFI-directory observation is attempted only for an already-mounted matching device and remains unknown when unavailable. This command does not verify filesystem contents on an unmounted device or guarantee bootability.
+
 ## Environment Variables
 
 - `VISUAL` or `EDITOR`: Defines the text editor to use when opening the fstab file. `VISUAL` takes precedence over `EDITOR`. `SUDO_EDITOR` is not interpreted. Normal editor arguments are supported. Editor commands are executed directly rather than through a shell.
