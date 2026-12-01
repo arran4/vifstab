@@ -72,17 +72,17 @@ func SelectArchive(fs ArchiveLookup, source, explicitDir, systemDir string, syst
 		}
 		return true, nil
 	}
-	external := func(dir string) (ArchiveLocation, error) {
+	external := func(dir, archiveName string) (ArchiveLocation, error) {
 		if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir || strings.ContainsRune(dir, 0) {
 			return ArchiveLocation{}, fmt.Errorf("archive directory must be a resolved absolute path")
 		}
 		if _, err := directory(dir); err != nil {
 			return ArchiveLocation{}, err
 		}
-		return candidate(filepath.Join(dir, base))
+		return candidate(filepath.Join(dir, archiveName))
 	}
 	if explicitDir != "" {
-		loc, err := external(explicitDir)
+		loc, err := external(explicitDir, base)
 		loc.Enabled = err == nil
 		return loc, err
 	}
@@ -118,7 +118,7 @@ func SelectArchive(fs ArchiveLookup, source, explicitDir, systemDir string, syst
 		}
 		return ArchiveLocation{}, fmt.Errorf("system archive directory has not been selected")
 	}
-	system, err := external(systemDir)
+	system, err := external(systemDir, "fstab,v")
 	if err != nil {
 		return ArchiveLocation{}, err
 	}
