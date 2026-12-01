@@ -39,6 +39,8 @@ Validation cannot guarantee bootability or runtime mount behaviour.
 
 ## Documentation
 
+[Online user guide](https://arran4.github.io/vifstab/) (once Pages is deployed).
+
 - [Usage and safety](docs/USER-GUIDE.md)
 - [Save behaviour](docs/SAVE-SAFETY.md)
 - [Capture privacy](docs/CAPTURE-PRIVACY.md)
