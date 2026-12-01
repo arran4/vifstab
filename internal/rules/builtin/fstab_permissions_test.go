@@ -210,6 +210,146 @@ func TestFstabPermissionsRule_ValidateFile_EmptyFstab(t *testing.T) {
 	}
 }
 
+func TestFstabPermissionsRule_SymlinksAndAliases(t *testing.T) {
+	rule := &builtin.FstabPermissionsRule{}
+	rootUID := 0
+	userUID := 1000
+	rootGID := 0
+
+	t.Run("symlinked /etc/fstab warns once on empty fstab and checks resolved target", func(t *testing.T) {
+		api := &testFileInfoAPI{
+			info: rules.FileInfoResult{
+				State:        rules.Exists,
+				Mode:         0666,
+				UID:          &userUID,
+				GID:          &rootGID,
+				IsSymlink:    true,
+				ResolvedPath: "/run/fstab.generated",
+			},
+		}
+		ctx := rules.WithTargetFstab(context.Background(), "/etc/fstab")
+		issues, err := rule.ValidateFile(ctx, api)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(issues) != 3 {
+			t.Fatalf("expected 3 warnings (symlink + uid + world-writable), got %d: %+v", len(issues), issues)
+		}
+		if !contains(issues[0].Message, "resolves via symlink") || !contains(issues[0].Message, "/run/fstab.generated") {
+			t.Fatalf("missing symlink warning: %+v", issues[0])
+		}
+		if !contains(issues[1].Message, "/run/fstab.generated") {
+			t.Fatalf("missing resolved path in ownership warning: %+v", issues[1])
+		}
+	})
+
+	t.Run("symlinked parent directory warns", func(t *testing.T) {
+		api := &testFileInfoAPI{
+			info: rules.FileInfoResult{
+				State:         rules.Exists,
+				Mode:          0644,
+				UID:           &rootUID,
+				GID:           &rootGID,
+				ParentSymlink: true,
+				ResolvedPath:  "/mnt/etc/fstab",
+			},
+		}
+		ctx := rules.WithTargetFstab(context.Background(), "/etc/fstab")
+		issues, err := rule.ValidateFile(ctx, api)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(issues) != 1 || !contains(issues[0].Message, "/mnt/etc/fstab") {
+			t.Fatalf("expected parent symlink warning, got %+v", issues)
+		}
+	})
+
+	t.Run("forward alias warns and enforces system ownership", func(t *testing.T) {
+		api := &testFileInfoAPI{
+			info: rules.FileInfoResult{
+				State:            rules.Exists,
+				Mode:             0644,
+				UID:              &userUID,
+				GID:              &rootGID,
+				IsSymlink:        true,
+				ResolvedPath:     "/etc/fstab",
+				SystemFstabAlias: true,
+			},
+		}
+		ctx := rules.WithTargetFstab(context.Background(), "/tmp/fstab-link")
+		issues, err := rule.ValidateFile(ctx, api)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(issues) != 2 || !contains(issues[0].Message, "resolves to system fstab") || !contains(issues[1].Message, "owned by uid 1000") {
+			t.Fatalf("expected alias + system ownership warning, got %+v", issues)
+		}
+	})
+
+	t.Run("reverse alias warns and enforces system ownership", func(t *testing.T) {
+		api := &testFileInfoAPI{
+			info: rules.FileInfoResult{
+				State:               rules.Exists,
+				Mode:                0644,
+				UID:                 &userUID,
+				GID:                 &rootGID,
+				ResolvedPath:        "/etc/fstab.real",
+				SystemFstabAlias:    true,
+				SystemFstabResolved: "/etc/fstab.real",
+			},
+		}
+		ctx := rules.WithTargetFstab(context.Background(), "/etc/fstab.real")
+		issues, err := rule.ValidateFile(ctx, api)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(issues) != 2 || !contains(issues[0].Message, "resolved target of system fstab") || !contains(issues[1].Message, "owned by uid 1000") {
+			t.Fatalf("expected reverse alias + system ownership warning, got %+v", issues)
+		}
+	})
+
+	t.Run("broken system symlink warns without definite permission failure", func(t *testing.T) {
+		api := &testFileInfoAPI{
+			info: rules.FileInfoResult{
+				State:        rules.DoesNotExist,
+				IsSymlink:    true,
+				ResolvedPath: "/etc/missing",
+			},
+		}
+		ctx := rules.WithTargetFstab(context.Background(), "/etc/fstab")
+		issues, err := rule.ValidateFile(ctx, api)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(issues) != 1 || !contains(issues[0].Message, "metadata unavailable") {
+			t.Fatalf("expected unavailable symlink warning, got %+v", issues)
+		}
+	})
+
+	t.Run("ordinary non-system symlink and relative etc/fstab do not emit system warnings", func(t *testing.T) {
+		for _, path := range []string{"/tmp/ordinary-link", "etc/fstab"} {
+			api := &testFileInfoAPI{
+				info: rules.FileInfoResult{
+					State:        rules.Exists,
+					Mode:         0644,
+					UID:          &userUID,
+					GID:          &rootGID,
+					IsSymlink:    true,
+					ResolvedPath: "/tmp/ordinary-target",
+				},
+			}
+			ctx := rules.WithTargetFstab(context.Background(), path)
+			issues, err := rule.ValidateFile(ctx, api)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(issues) != 0 {
+				t.Fatalf("unexpected issues for %q: %+v", path, issues)
+			}
+		}
+	})
+}
+
 type testFileInfoAPI struct {
 	info rules.FileInfoResult
 }

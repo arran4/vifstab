@@ -56,19 +56,63 @@ func (r *FstabPermissionsRule) validateTarget(ctx context.Context, api rules.API
 	}
 
 	info, err := rules.GetFileInfo(api, targetPath)
-	if err != nil || info.State != rules.Exists {
-		// Unknown or unavailable metadata means unknown, not insecure or safe.
+	if err != nil {
 		return nil, nil
+	}
+
+	isConfiguredSystem := isSystemFstab(targetPath)
+	isSystemTarget := isConfiguredSystem || info.SystemFstabAlias
+	resolvedDisplay := targetPath
+	if info.ResolvedPath != "" {
+		resolvedDisplay = info.ResolvedPath
 	}
 
 	var issues []rules.ValidationIssue
 
-	isSystemTarget := isSystemFstab(targetPath)
+	if isConfiguredSystem && (info.IsSymlink || info.ParentSymlink) {
+		if info.State == rules.Exists {
+			issues = append(issues, rules.ValidationIssue{
+				Message: fmt.Sprintf("system fstab path '%s' resolves via symlink to '%s'; symlinks are preserved, review resolved target permissions", targetPath, resolvedDisplay),
+				Line:    rawLine,
+				Level:   rules.IssueLevelWarning,
+			})
+		} else {
+			issues = append(issues, rules.ValidationIssue{
+				Message: fmt.Sprintf("system fstab path '%s' resolves via symlink (target '%s' metadata unavailable)", targetPath, resolvedDisplay),
+				Line:    rawLine,
+				Level:   rules.IssueLevelWarning,
+			})
+		}
+	} else if !isConfiguredSystem && info.SystemFstabAlias {
+		if info.SystemFstabResolved != "" && resolvedDisplay == info.SystemFstabResolved && targetPath == resolvedDisplay {
+			issues = append(issues, rules.ValidationIssue{
+				Message: fmt.Sprintf("target '%s' is the resolved target of system fstab '/etc/fstab'; applying system fstab security checks", targetPath),
+				Line:    rawLine,
+				Level:   rules.IssueLevelWarning,
+			})
+		} else {
+			issues = append(issues, rules.ValidationIssue{
+				Message: fmt.Sprintf("fstab path '%s' resolves to system fstab target '%s'; applying system fstab security checks", targetPath, resolvedDisplay),
+				Line:    rawLine,
+				Level:   rules.IssueLevelWarning,
+			})
+		}
+	}
+
+	if info.State != rules.Exists {
+		// Unknown or unavailable target metadata means unknown, not insecure or safe.
+		return issues, nil
+	}
+
+	targetDesc := fmt.Sprintf("'%s'", targetPath)
+	if info.ResolvedPath != "" && info.ResolvedPath != targetPath {
+		targetDesc = fmt.Sprintf("'%s' (resolved to '%s')", targetPath, info.ResolvedPath)
+	}
 
 	// Check unexpected owner for system target
 	if isSystemTarget && info.UID != nil && *info.UID != 0 {
 		issues = append(issues, rules.ValidationIssue{
-			Message: fmt.Sprintf("fstab target '%s' is owned by uid %d, expected root (0); recommended root:root ownership", targetPath, *info.UID),
+			Message: fmt.Sprintf("fstab target %s is owned by uid %d, expected root (0); recommended root:root ownership", targetDesc, *info.UID),
 			Line:    rawLine,
 			Level:   rules.IssueLevelWarning,
 		})
@@ -78,7 +122,7 @@ func (r *FstabPermissionsRule) validateTarget(ctx context.Context, api rules.API
 	perm := info.Mode.Perm()
 	if perm&0002 != 0 {
 		issues = append(issues, rules.ValidationIssue{
-			Message: fmt.Sprintf("fstab target '%s' is world-writable (mode %04o); recommended 0644 or 0600", targetPath, perm),
+			Message: fmt.Sprintf("fstab target %s is world-writable (mode %04o); recommended 0644 or 0600", targetDesc, perm),
 			Line:    rawLine,
 			Level:   rules.IssueLevelWarning,
 		})
@@ -87,7 +131,7 @@ func (r *FstabPermissionsRule) validateTarget(ctx context.Context, api rules.API
 	// Check group-writable by non-root group on system target
 	if isSystemTarget && (perm&0020 != 0) && info.GID != nil && *info.GID != 0 {
 		issues = append(issues, rules.ValidationIssue{
-			Message: fmt.Sprintf("fstab target '%s' is group-writable by non-root gid %d (mode %04o); recommended removing group write permission", targetPath, *info.GID, perm),
+			Message: fmt.Sprintf("fstab target %s is group-writable by non-root gid %d (mode %04o); recommended removing group write permission", targetDesc, *info.GID, perm),
 			Line:    rawLine,
 			Level:   rules.IssueLevelWarning,
 		})
@@ -95,9 +139,9 @@ func (r *FstabPermissionsRule) validateTarget(ctx context.Context, api rules.API
 
 	// Check ACL write exposure
 	if info.HasWriteACL != nil && *info.HasWriteACL {
-		msg := fmt.Sprintf("fstab target '%s' has ACL granting write access to non-root users; recommended removing write ACL", targetPath)
+		msg := fmt.Sprintf("fstab target %s has ACL granting write access to non-root users; recommended removing write ACL", targetDesc)
 		if !isSystemTarget {
-			msg = fmt.Sprintf("fstab target '%s' has ACL granting write access to non-owner users; recommended removing write ACL", targetPath)
+			msg = fmt.Sprintf("fstab target %s has ACL granting write access to non-owner users; recommended removing write ACL", targetDesc)
 		}
 		issues = append(issues, rules.ValidationIssue{
 			Message: msg,
@@ -110,6 +154,8 @@ func (r *FstabPermissionsRule) validateTarget(ctx context.Context, api rules.API
 }
 
 func isSystemFstab(path string) bool {
-	clean := filepath.Clean(path)
-	return clean == "/etc/fstab" || clean == "etc/fstab"
+	if !filepath.IsAbs(path) {
+		return false
+	}
+	return filepath.Clean(path) == "/etc/fstab"
 }

@@ -437,7 +437,7 @@ func commitEditSnapshot(cfg config.Config, content []byte, blockingValidationPas
 		for _, w := range res.Warnings {
 			fmt.Printf("warning: %s\n", w)
 		}
-		sysErr = handlePostSaveSystemd(cfg, deps.Systemd, blockingValidationPassed && res.Err == nil)
+		sysErr = handlePostSaveSystemd(cfg, deps.Systemd, deps.FS, blockingValidationPassed && res.Err == nil)
 	}
 
 	return res, errors.Join(res.Err, sysErr)
@@ -448,11 +448,14 @@ func commitEditSnapshot(cfg config.Config, content []byte, blockingValidationPas
 // state. It never performs an automatic reload.
 func SaveWithoutValidation(cfg config.Config, content []byte, deps Dependencies) error {
 	deps = deps.withDefaults()
+	if w := systemSymlinkWarning(cfg.FilePath, deps.FS); w != "" {
+		fmt.Fprintf(os.Stderr, "warning: %s\n", w)
+	}
 	res := SaveAndVersion(cfg, content, deps.FS)
 
 	var sysErr error
 	if res.Saved {
-		sysErr = handlePostSaveSystemd(cfg, deps.Systemd, false)
+		sysErr = handlePostSaveSystemd(cfg, deps.Systemd, deps.FS, false)
 	}
 
 	return errors.Join(res.Err, sysErr)
@@ -461,11 +464,11 @@ func SaveWithoutValidation(cfg config.Config, content []byte, deps Dependencies)
 // HandleSystemdReload performs the configured post-save action after
 // successful blocking validation.
 func HandleSystemdReload(cfg config.Config, sm systemd.Manager) error {
-	return handlePostSaveSystemd(cfg, sm, true)
+	return handlePostSaveSystemd(cfg, sm, DefaultFS, true)
 }
 
-func handlePostSaveSystemd(cfg config.Config, sm systemd.Manager, autoEligible bool) error {
-	if cfg.FilePath != "/etc/fstab" || !sm.IsActive() {
+func handlePostSaveSystemd(cfg config.Config, sm systemd.Manager, fsLayer FS, autoEligible bool) error {
+	if !isSystemFstabForSave(cfg.FilePath, fsLayer) || !sm.IsActive() {
 		return nil
 	}
 
