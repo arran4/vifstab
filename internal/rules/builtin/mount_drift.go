@@ -293,9 +293,10 @@ func explicitPairOption(opts []string, target, opposite string) (present bool, a
 	seenTarget := false
 	seenOpp := false
 	for _, opt := range opts {
-		if opt == target {
+		switch opt {
+		case target:
 			seenTarget = true
-		} else if opt == opposite {
+		case opposite:
 			seenOpp = true
 		}
 	}
