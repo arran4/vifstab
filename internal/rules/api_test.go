@@ -193,12 +193,12 @@ func TestSyntheticProvider(t *testing.T) {
 				"sys/class/block/vda":            &fstest.MapFile{Mode: fs.ModeDir},
 				"sys/class/block/vda/dev":        &fstest.MapFile{Data: []byte("254:0\n")},
 				"dev/disk/by-uuid/1111-2222":     &fstest.MapFile{},
-				"dev/disk/by-label/gentooboot":   &fstest.MapFile{},
+				"dev/disk/by-label/exampleboot":  &fstest.MapFile{},
 				"dev/disk/by-partuuid/aaaa-bbbb": &fstest.MapFile{},
 			},
 			symlinks: map[string]string{
 				"/dev/disk/by-uuid/1111-2222":     "../../vda",
-				"/dev/disk/by-label/gentooboot":   "../../vda",
+				"/dev/disk/by-label/exampleboot":  "../../vda",
 				"/dev/disk/by-partuuid/aaaa-bbbb": "../../vda",
 			},
 			checkInv: func(t *testing.T, inv rules.BlockDeviceInventory, api rules.ActualFS) {
@@ -212,7 +212,7 @@ func TestSyntheticProvider(t *testing.T) {
 				if dev.UUID != "1111-2222" {
 					t.Errorf("expected UUID enrichment")
 				}
-				if dev.Label != "gentooboot" {
+				if dev.Label != "exampleboot" {
 					t.Errorf("expected Label enrichment")
 				}
 				if dev.PartUUID != "aaaa-bbbb" {
@@ -226,7 +226,7 @@ func TestSyntheticProvider(t *testing.T) {
 				if inv.Resolve("UUID=\"1111-2222\"") == nil || inv.Resolve("UUID=\"1111-2222\"").Path != "/dev/vda" {
 					t.Errorf("failed quoted UUID resolution")
 				}
-				if inv.Resolve("LABEL=gentooboot") == nil || inv.Resolve("LABEL=gentooboot").Path != "/dev/vda" {
+				if inv.Resolve("LABEL=exampleboot") == nil || inv.Resolve("LABEL=exampleboot").Path != "/dev/vda" {
 					t.Errorf("failed LABEL resolution")
 				}
 				if inv.Resolve("PARTUUID=aaaa-bbbb") == nil || inv.Resolve("PARTUUID=aaaa-bbbb").Path != "/dev/vda" {
@@ -235,7 +235,7 @@ func TestSyntheticProvider(t *testing.T) {
 				if inv.Resolve("/dev/disk/by-uuid/1111-2222") == nil || inv.Resolve("/dev/disk/by-uuid/1111-2222").Path != "/dev/vda" {
 					t.Errorf("failed /dev/disk/by-uuid resolution")
 				}
-				if inv.Resolve("/dev/disk/by-label/gentooboot") == nil || inv.Resolve("/dev/disk/by-label/gentooboot").Path != "/dev/vda" {
+				if inv.Resolve("/dev/disk/by-label/exampleboot") == nil || inv.Resolve("/dev/disk/by-label/exampleboot").Path != "/dev/vda" {
 					t.Errorf("failed /dev/disk/by-label resolution")
 				}
 				if inv.Resolve("/dev/disk/by-partuuid/aaaa-bbbb") == nil || inv.Resolve("/dev/disk/by-partuuid/aaaa-bbbb").Path != "/dev/vda" {

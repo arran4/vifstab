@@ -1,7 +1,7 @@
 -- input/etc/fstab --
-192.168.1.1:/export /mnt nfs root_squash,rw 0 0
-192.168.1.1:/export /mnt nfs rw,sync,no_subtree_check 0 0
-192.168.1.1:/export /mnt nfs4 no_root_squash 0 0
+192.0.2.2:/export /mnt nfs root_squash,rw 0 0
+192.0.2.2:/export /mnt nfs rw,sync,no_subtree_check 0 0
+192.0.2.2:/export /mnt nfs4 no_root_squash 0 0
 -- cache --
 proc_filesystems=nfs,nfs4
 -- issues --

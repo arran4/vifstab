@@ -134,7 +134,7 @@ func TestAnalyze_HappyPath(t *testing.T) {
 		devices: []rules.BlockDevice{
 			{
 				Path:        "/dev/nvme1n1p6",
-				UUID:        "8F53-C3B9",
+				UUID:        "2222-3333",
 				PartUUID:    partUUID,
 				FSType:      "vfat",
 				PartType:    "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
@@ -202,7 +202,7 @@ func TestAnalyze_UnknownBootCurrent(t *testing.T) {
 		devices: []rules.BlockDevice{
 			{
 				Path:        "/dev/nvme1n1p6",
-				UUID:        "8F53-C3B9",
+				UUID:        "2222-3333",
 				PartUUID:    partUUID,
 				FSType:      "vfat",
 				PartType:    "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
@@ -250,7 +250,7 @@ func TestAnalyze_MismatchBootCurrent(t *testing.T) {
 		devices: []rules.BlockDevice{
 			{
 				Path:        "/dev/nvme1n1p6",
-				UUID:        "8F53-C3B9",
+				UUID:        "2222-3333",
 				PartUUID:    partUUID,
 				FSType:      "vfat",
 				PartType:    "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
@@ -306,7 +306,7 @@ func TestAnalyze_PermissionDeniedEFI(t *testing.T) {
 		devices: []rules.BlockDevice{
 			{
 				Path:        "/dev/nvme1n1p6",
-				UUID:        "8F53-C3B9",
+				UUID:        "2222-3333",
 				PartUUID:    partUUID,
 				FSType:      "vfat",
 				PartType:    "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
@@ -342,7 +342,7 @@ func TestAnalyze_UnreadableBootEntry(t *testing.T) {
 		devices: []rules.BlockDevice{
 			{
 				Path:        "/dev/nvme1n1p6",
-				UUID:        "8F53-C3B9",
+				UUID:        "2222-3333",
 				PartUUID:    partUUID,
 				FSType:      "vfat",
 				PartType:    "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
@@ -393,7 +393,7 @@ func TestAnalyze_IgnoresNonBootEntries(t *testing.T) {
 		devices: []rules.BlockDevice{
 			{
 				Path:        "/dev/nvme1n1p6",
-				UUID:        "8F53-C3B9",
+				UUID:        "2222-3333",
 				PartUUID:    partUUID,
 				FSType:      "vfat",
 				PartType:    "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",

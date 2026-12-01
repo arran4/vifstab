@@ -26,6 +26,19 @@ Before sharing a case:
 6. Review the final bytes again before submitting. Redaction is not anonymity,
    and a successful scanner does not prove that a capture is safe to publish.
 
+## Recommended Synthetic Identifiers
+
+When authoring test fixtures or sanitizing support cases manually, prefer clearly synthetic documentation/placeholder values and preserve cross-references:
+
+| Category | Synthetic Example | Notes |
+| --- | --- | --- |
+| IPv4 addresses | `192.0.2.x`, `198.51.100.x`, `203.0.113.x` | RFC 5737 documentation ranges (avoid RFC 1918 `10.x` / `192.168.x`) |
+| Domains / hosts | `server.example.test`, `nas.example.invalid` | RFC 2606 reserved test domains |
+| UUIDs / FAT serials | `11111111-1111-1111-1111-111111111111`, `1111-2222` | Sequential/repeated test patterns |
+| WWN / serials | `wwn-0x5000000000000001` | Placeholder hex identifiers |
+| Users / paths | `example` / `user1`, `/home/example`, `/srv/example` | Avoid real usernames or local mount paths |
+| Secrets / keys | `EXAMPLE_KEY_PLACEHOLDER==` (and remove real keys) | Use non-functional format-compatible placeholders |
+
 Prefer synthetic fixtures over real captures where possible. If faithful
 reproduction requires confidential data, stop and arrange a private channel
 through [SECURITY.md](https://github.com/arran4/vifstab/blob/main/SECURITY.md). Do not publish the data to ask whether it

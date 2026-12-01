@@ -671,3 +671,67 @@ func TestCaptureReplayTargetMetadataAndIsolation(t *testing.T) {
 }
 
 var userUIDPlaceholder = 1000
+
+func TestExtendedRedactionCoverageAndCrossReferences(t *testing.T) {
+	text := strings.Join([]string{
+		"/dev/PRIVATE_DISK /mnt/PRIVATE_TARGET vfat dfltuid=1000,resuid=3000000000 0 0 # SECRET_INLINE_6",
+		"192.0.2.10 /mnt/PRIVATE_9P # SECRET_INLINE_SHORT",
+		"/mnt/PRIVATE_SRC /mnt/PRIVATE_DST CUSTOM_FS PRIVATE_BARE_OPT BAD_DUMP BAD_PASS",
+		"/mnt/PRIVATE_CRYPT /mnt/PRIVATE_PLAIN gocryptfs force_owner=1000:2000 0 0",
+		"overlay /mnt/PRIVATE_OVL overlay lowerdir+=/srv/PRIVATE_L1:/srv/PRIVATE_L2,datadir+=/srv/PRIVATE_D1 0 0",
+	}, "\n") + "\n"
+
+	archive := captureText(t, fixtureAPI(), text, false)
+	out := string(archive)
+	for _, secret := range []string{
+		"SECRET_INLINE_6", "SECRET_INLINE_SHORT", "CUSTOM_FS", "PRIVATE_BARE_OPT",
+		"BAD_DUMP", "BAD_PASS", "PRIVATE_L1", "PRIVATE_L2", "PRIVATE_D1",
+		"3000000000", "2000", "1000", "PRIVATE_DISK", "PRIVATE_TARGET",
+	} {
+		if strings.Contains(out, secret) {
+			t.Fatalf("redacted archive leaked %q:\n%s", secret, out)
+		}
+	}
+
+	s, err := ParseTXTAR(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayAPI, err := ReplaySnapshot(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv, err := replayAPI.GetBlockDevices()
+	if err != nil || s.Observations == nil || len(inv.Devices) == 0 {
+		t.Fatalf("missing inventory or observations: err=%v inv=%#v", err, inv)
+	}
+	// Cross-reference consistency: device path in fstab equals inventory device path.
+	devPath := strings.Fields(string(s.Fstab))[0]
+	if inv.Devices[0].Path != devPath {
+		t.Fatalf("cross-reference mismatch: fstab=%q inventory=%q", devPath, inv.Devices[0].Path)
+	}
+	// dfltuid=1000 and first field of force_owner=1000:2000 must receive the same pseudonym.
+	lines := strings.Split(strings.TrimSpace(string(s.Fstab)), "\n")
+	if len(lines) != 5 {
+		t.Fatalf("unexpected line count: %d", len(lines))
+	}
+	// Extract dfltuid token from line 0 and force_owner uid from line 3.
+	var dfltToken, forceOwnerUID string
+	for _, opt := range rules.SplitOptions(strings.Fields(lines[0])[3]) {
+		if v, ok := strings.CutPrefix(opt, "dfltuid="); ok {
+			dfltToken = v
+		}
+	}
+	for _, opt := range rules.SplitOptions(strings.Fields(lines[3])[3]) {
+		if v, ok := strings.CutPrefix(opt, "force_owner="); ok {
+			forceOwnerUID, _, _ = strings.Cut(v, ":")
+		}
+	}
+	if dfltToken == "" || dfltToken != forceOwnerUID {
+		t.Fatalf("uid pseudonym not consistent across extended options: dfltuid=%q force_owner_uid=%q", dfltToken, forceOwnerUID)
+	}
+	// Verify lowerdir+ preserved colon-delimited structure with two redacted paths.
+	if !strings.Contains(lines[4], "lowerdir+=/") || !strings.Contains(lines[4], ":/") || !strings.Contains(lines[4], "datadir+=/") {
+		t.Fatalf("lowerdir+/datadir+ structure lost: %q", lines[4])
+	}
+}

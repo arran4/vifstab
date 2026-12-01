@@ -58,7 +58,7 @@ func TestFullArchivePrivacy(t *testing.T) {
 
 	fstabContent := `
 # server=TOP_SECRET_HOST password=TOP_SECRET_PASS
-/dev/disk/by-id/wwn-0x50014ee058778899 /mnt/data ext4 defaults 0 2
+/dev/disk/by-id/wwn-0x5000000000000001 /mnt/data ext4 defaults 0 2
 UUID=SECRET-UUID /mnt/data2 ext4 defaults 0 2
 PARTLABEL=PRIVATE_PART_LABEL /mnt/partlabel ext4 defaults 0 2
 ID=PRIVATE_DEVICE_ID /mnt/byid ext4 defaults 0 2
@@ -84,8 +84,8 @@ PRIVATE_NFS_HOST:/PRIVATE_NFS_EXPORT /mnt/PRIVATE_NFS_TARGET nfs defaults 0 0
 	if strings.Contains(outStr, "TOP_SECRET_PASS") {
 		t.Errorf("expected TOP_SECRET_PASS to be redacted, got leaked in archive")
 	}
-	if strings.Contains(outStr, "wwn-0x50014ee058778899") {
-		t.Errorf("expected wwn-0x50014ee058778899 to be redacted, got leaked in archive")
+	if strings.Contains(outStr, "wwn-0x5000000000000001") {
+		t.Errorf("expected wwn-0x5000000000000001 to be redacted, got leaked in archive")
 	}
 	if strings.Contains(outStr, "SECRET-UUID") {
 		t.Errorf("expected SECRET-UUID to be redacted, got leaked in archive")
