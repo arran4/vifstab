@@ -9,6 +9,7 @@ import (
 )
 
 func ParseFstab(r io.Reader) ([]*rules.FstabEntry, error) {
+	// Resource-safety line bound for fstab input lines (default 64 KiB scanner cap).
 	scanner := bufio.NewScanner(r)
 	var entries []*rules.FstabEntry
 	lineNum := 0

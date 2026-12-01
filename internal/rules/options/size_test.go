@@ -37,4 +37,12 @@ func TestSizeOption(t *testing.T) {
 			t.Fatalf("expected 1 issue for 'invalidsize', got %d", len(issues))
 		}
 	})
+
+	t.Run("rejects size unit overflow and negative", func(t *testing.T) {
+		for _, bad := range []string{"-1", "99999999999999999999G"} {
+			if issues := opt.ValidateOption(ctx, api, entry, "tmpfs", "size", bad, true, nil); len(issues) != 1 {
+				t.Fatalf("expected overflow/negative %q rejected, got %v", bad, issues)
+			}
+		}
+	})
 }

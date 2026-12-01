@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -106,13 +107,30 @@ func LoadProcFilesystems(path string) (map[string]bool, error) {
 	}()
 
 	fsMap := make(map[string]bool)
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := scanner.Text()
-		fields := strings.Fields(line)
+	br := bufio.NewReader(f)
+	for {
+		var lineBuf strings.Builder
+		var rerr error
+		for {
+			frag, isPrefix, err := br.ReadLine()
+			if len(frag) > 0 {
+				lineBuf.Write(frag)
+			}
+			rerr = err
+			if !isPrefix || err != nil {
+				break
+			}
+		}
+		if rerr != nil && rerr != io.EOF {
+			return nil, rerr
+		}
+		fields := strings.Fields(lineBuf.String())
 		if len(fields) > 0 {
 			fsMap[fields[len(fields)-1]] = true
 		}
+		if rerr == io.EOF {
+			break
+		}
 	}
-	return fsMap, scanner.Err()
+	return fsMap, nil
 }

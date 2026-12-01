@@ -62,3 +62,38 @@ func TestExt4DataJournalDeprecationDoesNotBlock(t *testing.T) {
 		})
 	}
 }
+
+func TestExt4IntegerRangeBoundaries(t *testing.T) {
+	cache := rules.NewCache()
+	cache.Set("proc_filesystems", map[string]bool{"ext4": true})
+	api := rules.NewCacheFS(cache, fstest.MapFS{})
+	rule := &Ext4Rule{}
+
+	for _, tc := range []struct {
+		opts      string
+		wantError bool
+	}{
+		{"inode_readahead_blks=1", false},
+		{"inode_readahead_blks=32", false},
+		{"inode_readahead_blks=0", true},
+		{"inode_readahead_blks=-1", true},
+		{"inode_readahead_blks=-9223372036854775808", true},
+		{"journal_ioprio=0", false},
+		{"journal_ioprio=7", false},
+		{"journal_ioprio=-1", true},
+		{"journal_ioprio=8", true},
+	} {
+		entry := &rules.FstabEntry{
+			RawLine: "/dev/test /mnt/ext4 ext4 " + tc.opts + " 0 0",
+			LineNum: 1,
+			Fields:  []string{"/dev/test", "/mnt/ext4", "ext4", tc.opts, "0", "0"},
+		}
+		issues, err := rule.Validate(context.Background(), api, entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (len(issues) > 0) != tc.wantError {
+			t.Errorf("opts=%q got issues=%v, wantError=%v", tc.opts, issues, tc.wantError)
+		}
+	}
+}

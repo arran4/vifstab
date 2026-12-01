@@ -168,3 +168,28 @@ func TestAccountRecordsBeyondScannerTokenSize(t *testing.T) {
 		}
 	}
 }
+
+type errReaderFile struct{ err error }
+
+func (f errReaderFile) Stat() (fs.FileInfo, error) { return nil, nil }
+func (f errReaderFile) Read([]byte) (int, error)   { return 0, f.err }
+func (f errReaderFile) Close() error               { return nil }
+
+func TestStreamingParsersHandleLongLinesAndIOErrors(t *testing.T) {
+	longLine := "nodev\t" + strings.Repeat("x", 128*1024) + "\n\text4\n"
+	files := fstest.MapFS{
+		"proc/filesystems": {Data: []byte(longLine)},
+	}
+	actual := rules.ActualFS{OS: MockOSProvider{fsys: files}}
+	supported, err := actual.GetSupportedFilesystems()
+	if err != nil || !supported["ext4"] {
+		t.Fatalf("long /proc/filesystems line failed: err=%v supported=%v", err, supported)
+	}
+
+	faultFS := rules.ActualFS{OS: mockErrorOS{openFunc: func(path string) (fs.File, error) {
+		return errReaderFile{err: errors.New("read failed")}, nil
+	}}}
+	if _, err := faultFS.GetSupportedFilesystems(); err == nil {
+		t.Fatal("expected error from faulted /proc/filesystems reader")
+	}
+}
