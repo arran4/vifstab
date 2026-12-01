@@ -98,8 +98,8 @@ func parseCLIFixture(data []byte) (*cliFixture, error) {
 		}
 		seenExact[f.Name] = true
 
-		switch {
-		case f.Name == "ARGS.json":
+		switch f.Name {
+		case "ARGS.json":
 			dec := json.NewDecoder(bytes.NewReader(f.Data))
 			dec.DisallowUnknownFields()
 			if err := dec.Decode(&out.Args); err != nil {
@@ -108,14 +108,14 @@ func parseCLIFixture(data []byte) (*cliFixture, error) {
 			if dec.More() {
 				return nil, fmt.Errorf("ARGS.json: trailing data")
 			}
-		case f.Name == "STATUS":
+		case "STATUS":
 			s := strings.TrimSpace(string(f.Data))
 			code, err := strconv.Atoi(s)
 			if err != nil || code < 0 {
 				return nil, fmt.Errorf("invalid STATUS %q", string(f.Data))
 			}
 			out.Status = code
-		case f.Name == "EDITOR":
+		case "EDITOR":
 			val := strings.TrimSpace(string(f.Data))
 			switch val {
 			case "yes":
@@ -125,7 +125,7 @@ func parseCLIFixture(data []byte) (*cliFixture, error) {
 			default:
 				return nil, fmt.Errorf("invalid EDITOR value %q", val)
 			}
-		case f.Name == "EDITOR_EXIT":
+		case "EDITOR_EXIT":
 			val := strings.TrimSpace(string(f.Data))
 			if val != "" {
 				if _, err := strconv.Atoi(val); err != nil {
@@ -133,7 +133,7 @@ func parseCLIFixture(data []byte) (*cliFixture, error) {
 				}
 			}
 			out.EditorExit = val
-		case f.Name == "EXPECTED_MODE":
+		case "EXPECTED_MODE":
 			val := strings.TrimSpace(string(f.Data))
 			mode, err := strconv.ParseUint(val, 8, 32)
 			if err != nil || mode > 07777 {
@@ -141,7 +141,7 @@ func parseCLIFixture(data []byte) (*cliFixture, error) {
 			}
 			out.ExpectedMode = uint32(mode)
 			out.HasExpectedMod = true
-		case f.Name == "BACKUP":
+		case "BACKUP":
 			val := strings.TrimSpace(string(f.Data))
 			switch val {
 			case "present", "absent":

@@ -13,10 +13,6 @@ import (
 	"github.com/arran4/vifstab/internal/txtar"
 )
 
-func verify(file, snapshot, capture string, static, unredacted bool, seen map[string]bool) error {
-	return verifyWithEnv(file, snapshot, capture, static, unredacted, seen, defaultRuntimeEnv())
-}
-
 func verifyWithEnv(file, snapshot, capture string, static, unredacted bool, seen map[string]bool, env runtimeEnv) error {
 	env = env.withDefaults()
 	if seen["snapshot"] && snapshot == "" {
@@ -54,9 +50,9 @@ func verifyWithEnv(file, snapshot, capture string, static, unredacted bool, seen
 	defer closeInput()
 	if capture != "" {
 		if unredacted {
-			fmt.Fprintln(env.stderr, "Warning: unredacted capture includes sensitive identifiers, paths and credentials. Review before sharing.")
+			_, _ = fmt.Fprintln(env.stderr, "Warning: unredacted capture includes sensitive identifiers, paths and credentials. Review before sharing.")
 		} else {
-			fmt.Fprintln(env.stderr, "Capture redacts private values; review before sharing. Redaction can change validation findings.")
+			_, _ = fmt.Fprintln(env.stderr, "Capture redacts private values; review before sharing. Redaction can change validation findings.")
 		}
 		result, err := txtar.CaptureReader(context.Background(), api, input, unredacted)
 		if err != nil {
@@ -81,12 +77,8 @@ func verifyWithEnv(file, snapshot, capture string, static, unredacted bool, seen
 	return Report(report, issues)
 }
 
-// openInput borrows stdin only when explicitly selected. File ownership remains
+// openInputWithEnv borrows stdin only when explicitly selected. File ownership remains
 // with this helper, not with the generated I/O bindings.
-func openInput(path string) (io.Reader, func(), error) {
-	return openInputWithEnv(path, defaultRuntimeEnv())
-}
-
 func openInputWithEnv(path string, env runtimeEnv) (io.Reader, func(), error) {
 	if path == "-" {
 		if statter, ok := env.stdin.(interface{ Stat() (os.FileInfo, error) }); ok {
@@ -101,10 +93,6 @@ func openInputWithEnv(path string, env runtimeEnv) (io.Reader, func(), error) {
 		return nil, func() {}, err
 	}
 	return f, func() { _ = f.Close() }, nil
-}
-
-func verifySnapshot(path string) error {
-	return verifySnapshotWithEnv(path, defaultRuntimeEnv())
 }
 
 func verifySnapshotWithEnv(path string, env runtimeEnv) error {
@@ -135,12 +123,8 @@ func verifySnapshotWithEnv(path string, env runtimeEnv) error {
 	return Report(env.stdout, issues)
 }
 
-// writeCapture deliberately bypasses ordinary generated io.Writer opening:
+// writeCaptureWithEnv deliberately bypasses ordinary generated io.Writer opening:
 // existing files and symlinks are rejected and private permissions are retained.
-func writeCapture(path string, data []byte) error {
-	return writeCaptureWithEnv(path, data, defaultRuntimeEnv())
-}
-
 func writeCaptureWithEnv(path string, data []byte, env runtimeEnv) error {
 	if path == "-" {
 		if _, err := env.stdout.Write(data); err != nil {

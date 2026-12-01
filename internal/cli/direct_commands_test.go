@@ -156,15 +156,15 @@ func runDirectCommandFixture(args []string, env runtimeEnv) (int, error) {
 	var exitCode *cmd.ErrExitCode
 	if errors.As(err, &exitCode) {
 		if exitCode.Err != nil {
-			fmt.Fprintf(env.stderr, "Error: %v\n", exitCode.Err)
+			_, _ = fmt.Fprintf(env.stderr, "Error: %v\n", exitCode.Err)
 		}
 		return exitCode.Code, nil
 	}
 	if errors.Is(err, cmd.ErrUsage) {
-		fmt.Fprintf(env.stderr, "Error: %v\n", err)
+		_, _ = fmt.Fprintf(env.stderr, "Error: %v\n", err)
 		return 1, nil
 	}
-	fmt.Fprintf(env.stderr, "Error: %s failed: %v\n", sub, err)
+	_, _ = fmt.Fprintf(env.stderr, "Error: %s failed: %v\n", sub, err)
 	return 1, nil
 }
 
@@ -352,8 +352,8 @@ func TestDirectInjectedEditAndAuxiliaryCommands(t *testing.T) {
 			t.Fatalf("unexpected uefi report: %q", out.String())
 		}
 		manPath := filepath.Join(t.TempDir(), "vifstab.1")
-		if err := manpageCmdWithEnv(manPath, env); err != nil {
-			t.Fatalf("manpageCmdWithEnv: %v", err)
+		if err := Manpage(manPath); err != nil {
+			t.Fatalf("Manpage: %v", err)
 		}
 		if info, err := os.Stat(manPath); err != nil || info.Size() == 0 {
 			t.Fatalf("manpage not written: %v, %v", info, err)

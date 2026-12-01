@@ -276,7 +276,9 @@ func stdinIsPiped(input interface{ Stat() (os.FileInfo, error) }) (bool, error) 
 // Flags:
 //
 //	devices: @1 1...1 Device or disk image.
-func Diagram(devices ...string) error { return diagram.Print(os.Stdout, devices[0]) }
+func Diagram(devices ...string) error {
+	return diagramCmdWithEnv(defaultRuntimeEnv(), devices...)
+}
 
 func diagramCmdWithEnv(env runtimeEnv, devices ...string) error {
 	env = env.withDefaults()
@@ -310,11 +312,6 @@ func uefiCmdWithEnv(env runtimeEnv, operands ...string) error {
 //	output: --output (default: "vifstab.1") Destination file.
 //	operands: ... No positional operands are accepted.
 func Manpage(output string, operands ...string) error {
-	return manpageCmdWithEnv(output, defaultRuntimeEnv(), operands...)
-}
-
-func manpageCmdWithEnv(output string, env runtimeEnv, operands ...string) error {
-	env = env.withDefaults()
 	if err := noOperands("vifstab manpage", operands); err != nil {
 		return err
 	}
