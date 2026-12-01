@@ -4,3 +4,4 @@
 /vifstab.8
 /*.test
 /THIRD_PARTY_NOTICES.txt
+/website/.hugo_build.lock
