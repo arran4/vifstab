@@ -49,8 +49,16 @@ func sameTarget(a, b effectiveTarget, fs FS) bool {
 	if a.info == nil || b.info == nil {
 		return a.info == nil && b.info == nil
 	}
-	return fs.SameFile(a.info, b.info) && a.info.Size() == b.info.Size() &&
-		a.info.ModTime().Equal(b.info.ModTime()) && a.info.Mode() == b.info.Mode()
+	if !fs.SameFile(a.info, b.info) || a.info.Size() != b.info.Size() ||
+		!a.info.ModTime().Equal(b.info.ModTime()) || a.info.Mode() != b.info.Mode() {
+		return false
+	}
+	aUID, aGID, aHas := extractUIDGID(a.info)
+	bUID, bGID, bHas := extractUIDGID(b.info)
+	if aHas && bHas && (aUID != bUID || aGID != bGID) {
+		return false
+	}
+	return true
 }
 
 func (s destinationSnapshot) check(name string, fs FS) error {

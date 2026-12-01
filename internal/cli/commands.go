@@ -80,7 +80,7 @@ func Report(w io.Writer, issues []rules.ValidationIssue) error {
 //	file: --file (default: "/etc/fstab") File to edit.
 //	backupDir: --backup-dir (default: "") RCS backup directory; defaults to the caller's cache.
 //	systemdReload: --systemd-reload (default: "warn") Post-save systemd handling: auto, warn or never.
-//	metadataPolicy: --metadata-policy (default: "strict") Metadata preservation policy for save operations: strict, supported or best-effort.
+//	metadataPolicy: --metadata-policy (default: "best-effort") Metadata preservation policy for save operations: best-effort or none.
 //	seen: (flag presence) Explicitly supplied flags.
 //	operands: ... No positional operands are accepted.
 func Edit(file, backupDir, systemdReload, metadataPolicy string, seen map[string]bool, operands ...string) error {
@@ -110,12 +110,15 @@ func Edit(file, backupDir, systemdReload, metadataPolicy string, seen map[string
 }
 
 func parseMetadataPolicy(val string) (config.MetadataPolicy, error) {
+	if val == "" {
+		return config.MetadataPolicyBestEffort, nil
+	}
 	policy := config.MetadataPolicy(val)
 	switch policy {
-	case config.MetadataPolicyStrict, config.MetadataPolicySupported, config.MetadataPolicyBestEffort:
+	case config.MetadataPolicyBestEffort, config.MetadataPolicyNone:
 		return policy, nil
 	default:
-		return "", fmt.Errorf("invalid --metadata-policy value %q; expected strict, supported or best-effort", val)
+		return "", fmt.Errorf("invalid --metadata-policy value %q; expected best-effort or none", val)
 	}
 }
 
@@ -135,7 +138,7 @@ func writingConfig(file, backupDir string) (config.Config, error) {
 //	file: --file (default: "/etc/fstab") Input file; an explicit path takes precedence over piped stdin. Use - for stdin.
 //	inPlace: --in-place -i (default: false) Replace the selected file using the save and recovery workflow.
 //	backupDir: --backup-dir (default: "") RCS directory for in-place formatting.
-//	metadataPolicy: --metadata-policy (default: "strict") Metadata preservation policy for in-place saves: strict, supported or best-effort.
+//	metadataPolicy: --metadata-policy (default: "best-effort") Metadata preservation policy for in-place saves: best-effort or none.
 //	seen: (flag presence) Explicitly supplied flags.
 //	operands: ... No positional operands are accepted.
 func Format(file string, inPlace bool, backupDir, metadataPolicy string, seen map[string]bool, operands ...string) error {

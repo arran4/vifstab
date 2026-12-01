@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/arran4/vifstab/internal/config"
 	"github.com/arran4/vifstab/internal/rcs"
@@ -120,10 +121,12 @@ var _ rcs.FS = rcsFSAdapter{}
 // Dependencies contains the side-effecting services used by the edit workflow.
 // Supplying it explicitly keeps tests on the same production path as the CLI.
 type Dependencies struct {
-	FS      FS
-	Systemd systemd.Manager
-	Editor  func(path string) error
-	Input   io.Reader
+	FS        FS
+	Systemd   systemd.Manager
+	Editor    func(path string) error
+	Input     io.Reader
+	Output    io.Writer
+	ErrOutput io.Writer
 }
 
 func DefaultDependencies() Dependencies {
@@ -140,12 +143,18 @@ func (d Dependencies) withDefaults() Dependencies {
 	if d.Input == nil {
 		d.Input = os.Stdin
 	}
+	if d.Output == nil {
+		d.Output = os.Stdout
+	}
+	if d.ErrOutput == nil {
+		d.ErrOutput = os.Stderr
+	}
 	return d
 }
 
 func EditAndLint(cfg config.Config, api rules.API, deps Dependencies) error {
 	deps = deps.withDefaults()
-	original, content, err := snapshotDestination(cfg.FilePath, deps.FS)
+	original, origContent, err := snapshotDestination(cfg.FilePath, deps.FS)
 	if err != nil {
 		return fmt.Errorf("snapshot fstab %q before editing: %w", cfg.FilePath, err)
 	}
@@ -161,12 +170,17 @@ func EditAndLint(cfg config.Config, api rules.API, deps Dependencies) error {
 			_ = os.Remove(tempFile.Name())
 		}
 	}()
-	defer func() { _ = tempFile.Close() }()
 
-	if _, err := tempFile.Write(content); err != nil {
+	if n, err := tempFile.Write(origContent); err != nil || n != len(origContent) {
+		if err == nil {
+			err = io.ErrShortWrite
+		}
+		_ = tempFile.Close()
 		return fmt.Errorf("failed to copy to temp file: %w", err)
 	}
-	_ = tempFile.Close()
+	if err := tempFile.Close(); err != nil {
+		return fmt.Errorf("failed to close temp file: %w", err)
+	}
 
 	if deps.Editor == nil {
 		editorParts, err := editorCommandFromEnvironment()
@@ -250,13 +264,22 @@ func EditAndLint(cfg config.Config, api rules.API, deps Dependencies) error {
 	}
 
 	// 5. Save and Version
-	content, err = textinput.ReadFile(tempFile.Name())
+	content, err := textinput.ReadFile(tempFile.Name())
 	if err != nil {
 		return fmt.Errorf("failed to read temp file for saving: %w", err)
 	}
 
 	res, err := commitEditSnapshot(cfg, content, blockingValidationPassed, deps, &original)
 	if err != nil && !res.Saved {
+		if errors.Is(err, ErrConflict) {
+			retain, handledErr := handleEditConflictPrompt(deps, origContent, content, err)
+			if handledErr != nil {
+				return handledErr
+			}
+			if !retain {
+				return err
+			}
+		}
 		if res.RecoveryPath != "" {
 			return &RecoveryError{Path: res.RecoveryPath, Err: err}
 		}
@@ -270,6 +293,78 @@ func EditAndLint(cfg config.Config, api rules.API, deps Dependencies) error {
 		return &RecoveryError{Path: path, Err: err}
 	}
 	return err
+}
+
+func handleEditConflictPrompt(deps Dependencies, original, edited []byte, conflictErr error) (retain bool, err error) {
+	reader := bufio.NewReader(deps.Input)
+	for {
+		_, _ = fmt.Fprintf(deps.Output, "Conflict: %v\n", conflictErr)
+		_, _ = fmt.Fprint(deps.Output, "What now? (p)rint edited content, (d)iff against original, (r)etain recovery copy, (q)uit without saving: ")
+		line, readErr := reader.ReadString('\n')
+		choice := strings.ToLower(strings.TrimSpace(line))
+		if readErr != nil && choice == "" {
+			if errors.Is(readErr, io.EOF) {
+				// Non-interactive stdin defaults to preserving a recovery copy.
+				return true, nil
+			}
+			return true, nil
+		}
+		switch choice {
+		case "p", "print":
+			_, _ = fmt.Fprint(deps.Output, string(edited))
+			if len(edited) > 0 && edited[len(edited)-1] != '\n' {
+				_, _ = fmt.Fprintln(deps.Output)
+			}
+		case "d", "diff":
+			writeLineDiff(deps.Output, original, edited)
+		case "r", "retain":
+			return true, nil
+		case "q", "quit":
+			return false, nil
+		default:
+			_, _ = fmt.Fprintln(deps.Output, "Please enter p, d, r, or q.")
+		}
+	}
+}
+
+func writeLineDiff(w io.Writer, original, edited []byte) {
+	origLines := strings.SplitAfter(string(original), "\n")
+	editLines := strings.SplitAfter(string(edited), "\n")
+	_, _ = fmt.Fprintln(w, "--- original")
+	_, _ = fmt.Fprintln(w, "+++ edited")
+	maxLen := len(origLines)
+	if len(editLines) > maxLen {
+		maxLen = len(editLines)
+	}
+	for i := 0; i < maxLen; i++ {
+		var o, e string
+		var hasO, hasE bool
+		if i < len(origLines) && origLines[i] != "" {
+			o, hasO = origLines[i], true
+		}
+		if i < len(editLines) && editLines[i] != "" {
+			e, hasE = editLines[i], true
+		}
+		if hasO && hasE && o == e {
+			_, _ = fmt.Fprintf(w, " %s", o)
+			if !strings.HasSuffix(o, "\n") {
+				_, _ = fmt.Fprintln(w)
+			}
+			continue
+		}
+		if hasO {
+			_, _ = fmt.Fprintf(w, "-%s", o)
+			if !strings.HasSuffix(o, "\n") {
+				_, _ = fmt.Fprintln(w)
+			}
+		}
+		if hasE {
+			_, _ = fmt.Fprintf(w, "+%s", e)
+			if !strings.HasSuffix(e, "\n") {
+				_, _ = fmt.Fprintln(w)
+			}
+		}
+	}
 }
 
 func editorCommandFromEnvironment() ([]string, error) {
@@ -437,9 +532,13 @@ func commitEditSnapshot(cfg config.Config, content []byte, blockingValidationPas
 
 	var sysErr error
 	if res.Saved {
-		fmt.Println("Saved successfully.")
+		if res.Err == nil {
+			_, _ = fmt.Fprintln(deps.Output, "Saved successfully.")
+		} else {
+			_, _ = fmt.Fprintf(deps.ErrOutput, "warning: %q was replaced, but post-save durability or history failed: %v\n", cfg.FilePath, res.Err)
+		}
 		for _, w := range res.Warnings {
-			fmt.Printf("warning: %s\n", w)
+			_, _ = fmt.Fprintf(deps.ErrOutput, "warning: %s\n", w)
 		}
 		sysErr = handlePostSaveSystemd(cfg, deps.Systemd, blockingValidationPassed && res.Err == nil)
 	}
@@ -480,11 +579,14 @@ func saveWithoutValidation(cfg config.Config, content []byte, deps Dependencies,
 	deps = deps.withDefaults()
 	res := saveAndVersion(cfg, content, deps.FS, original)
 	for _, warning := range res.Warnings {
-		fmt.Fprintf(os.Stderr, "warning: %s\n", warning)
+		_, _ = fmt.Fprintf(deps.ErrOutput, "warning: %s\n", warning)
 	}
 
 	var sysErr error
 	if res.Saved {
+		if res.Err != nil {
+			_, _ = fmt.Fprintf(deps.ErrOutput, "warning: %q was replaced, but post-save durability or history failed: %v\n", cfg.FilePath, res.Err)
+		}
 		sysErr = handlePostSaveSystemd(cfg, deps.Systemd, false)
 	}
 

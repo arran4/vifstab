@@ -8,8 +8,12 @@ import (
 )
 
 func TestEditMetadataPolicyModes(t *testing.T) {
-	for _, policy := range []string{"strict", "supported", "best-effort"} {
-		t.Run(policy, func(t *testing.T) {
+	for _, policy := range []string{"", "best-effort", "none"} {
+		name := policy
+		if name == "" {
+			name = "default"
+		}
+		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			fstab := filepath.Join(dir, "fstab")
 			backup := filepath.Join(dir, "backup")
@@ -23,9 +27,12 @@ func TestEditMetadataPolicyModes(t *testing.T) {
 			t.Setenv("VISUAL", editorScript)
 			t.Setenv("EDITOR", "")
 
-			seen := map[string]bool{"file": true, "backup-dir": true, "metadata-policy": true}
+			seen := map[string]bool{"file": true, "backup-dir": true}
+			if policy != "" {
+				seen["metadata-policy"] = true
+			}
 			if err := Edit(fstab, backup, "never", policy, seen); err != nil {
-				t.Fatalf("Edit(%s) failed: %v", policy, err)
+				t.Fatalf("Edit(%q) failed: %v", policy, err)
 			}
 			got, err := os.ReadFile(fstab)
 			if err != nil {
@@ -38,16 +45,25 @@ func TestEditMetadataPolicyModes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if info.Mode().Perm() != 0640 {
-				t.Fatalf("expected mode 0640 preserved under %s, got %04o", policy, info.Mode().Perm())
+			if policy != "none" && info.Mode().Perm() != 0640 {
+				t.Fatalf("expected mode 0640 preserved under %q, got %04o", policy, info.Mode().Perm())
 			}
 		})
+	}
+	for _, retired := range []string{"strict", "supported"} {
+		if err := Edit("fstab", "", "never", retired, map[string]bool{"file": true, "metadata-policy": true}); err == nil {
+			t.Fatalf("expected error for retired metadata policy %q", retired)
+		}
 	}
 }
 
 func TestFormatInPlaceMetadataPolicyModes(t *testing.T) {
-	for _, policy := range []string{"strict", "supported", "best-effort"} {
-		t.Run(policy, func(t *testing.T) {
+	for _, policy := range []string{"", "best-effort", "none"} {
+		name := policy
+		if name == "" {
+			name = "default"
+		}
+		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			fstab := filepath.Join(dir, "fstab")
 			backup := filepath.Join(dir, "backup")
@@ -55,18 +71,26 @@ func TestFormatInPlaceMetadataPolicyModes(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			seen := map[string]bool{"file": true, "in-place": true, "backup-dir": true, "metadata-policy": true}
+			seen := map[string]bool{"file": true, "in-place": true, "backup-dir": true}
+			if policy != "" {
+				seen["metadata-policy"] = true
+			}
 			if err := Format(fstab, true, backup, policy, seen); err != nil {
-				t.Fatalf("Format(--in-place, %s) failed: %v", policy, err)
+				t.Fatalf("Format(--in-place, %q) failed: %v", policy, err)
 			}
 			info, err := os.Stat(fstab)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if info.Mode().Perm() != 0640 {
-				t.Fatalf("expected mode 0640 preserved under %s, got %04o", policy, info.Mode().Perm())
+			if policy != "none" && info.Mode().Perm() != 0640 {
+				t.Fatalf("expected mode 0640 preserved under %q, got %04o", policy, info.Mode().Perm())
 			}
 		})
+	}
+	for _, retired := range []string{"strict", "supported"} {
+		if err := Format("fstab", true, "", retired, map[string]bool{"file": true, "in-place": true, "metadata-policy": true}); err == nil {
+			t.Fatalf("expected error for retired metadata policy %q", retired)
+		}
 	}
 	if err := Format("fstab", false, "", "best-effort", map[string]bool{"metadata-policy": true}); err == nil {
 		t.Fatalf("expected error when --metadata-policy is passed without --in-place")

@@ -463,6 +463,7 @@ func TestSaveAndVersion(t *testing.T) {
 			var expectedVersioningEnabled string
 			var expectedVersioned string
 			var expectedErr string
+			var expectedWarning string
 
 			var testFile string
 			var backupDir string
@@ -490,6 +491,8 @@ func TestSaveAndVersion(t *testing.T) {
 					expectedVersioned = strings.TrimSpace(string(file.Data))
 				} else if file.Name == "expected/Err" {
 					expectedErr = strings.TrimSpace(string(file.Data))
+				} else if file.Name == "expected/Warning" {
+					expectedWarning = strings.TrimSpace(string(file.Data))
 				} else if strings.HasPrefix(file.Name, "expected/") && strings.HasSuffix(file.Name, ",v") {
 					expectedRcsContent = string(file.Data)
 					expectedRcsPath = strings.TrimPrefix(file.Name, "expected/")
@@ -573,6 +576,19 @@ func TestSaveAndVersion(t *testing.T) {
 				expectedVersionedBool := expectedVersioned == "true"
 				if res.Versioned != expectedVersionedBool {
 					t.Errorf("expected Versioned=%v, got %v", expectedVersionedBool, res.Versioned)
+				}
+			}
+
+			if expectedWarning != "" {
+				found := false
+				for _, w := range res.Warnings {
+					if strings.Contains(w, expectedWarning) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					t.Errorf("expected warning containing %q, got %v", expectedWarning, res.Warnings)
 				}
 			}
 
