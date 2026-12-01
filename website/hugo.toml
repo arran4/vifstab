@@ -1,6 +1,6 @@
 contentDir = "../docs"
 baseURL = "https://arran4.github.io/vifstab/"
-languageCode = "en"
+locale = "en"
 title = "vifstab"
 disableKinds = ["taxonomy", "term", "RSS"]
 enableRobotsTXT = true
