@@ -16,9 +16,12 @@ import (
 
 type memoizedAPI struct {
 	rules.API
-	once sync.Once
-	inv  rules.BlockDeviceInventory
-	err  error
+	once      sync.Once
+	inv       rules.BlockDeviceInventory
+	err       error
+	mountOnce sync.Once
+	mountInfo []rules.MountInfoEntry
+	mountErr  error
 }
 
 func (m *memoizedAPI) GetBlockDevices() (rules.BlockDeviceInventory, error) {
@@ -36,8 +39,14 @@ func (m *memoizedAPI) GetSupportedFilesystems() (map[string]bool, error) {
 	return rules.SupportedFilesystems(m.API)
 }
 
-// VerifyAndLint reads the given file and lints it against all registered rules.
-// It returns a slice of all suggestions (warnings, errors, etc.) and an error if a technical failure occurred.
+func (m *memoizedAPI) GetMountInfo() ([]rules.MountInfoEntry, error) {
+	m.mountOnce.Do(func() {
+		m.mountInfo, m.mountErr = rules.GetMountInfo(m.API)
+	})
+	return m.mountInfo, m.mountErr
+}
+
+// VerifyAndLint scans/parses and lints a named fstab target using cfg.
 func VerifyAndLint(cfg config.Config, api rules.API) ([]rules.ValidationIssue, error) {
 	f, err := textinput.Open(cfg.FilePath)
 	if err != nil {
@@ -46,7 +55,7 @@ func VerifyAndLint(cfg config.Config, api rules.API) ([]rules.ValidationIssue, e
 	defer func() {
 		_ = f.Close()
 	}()
-	return verifyAndLintReaderContext(f, api, rules.WithTargetFstab(context.Background(), cfg.FilePath))
+	return VerifyAndLintReaderContext(f, api, rules.WithTargetFstab(context.Background(), cfg.FilePath))
 }
 
 // VerifyAndLintReader lints fstab entries directly from an io.Reader.
@@ -58,10 +67,12 @@ func VerifyAndLintReader(r io.Reader, api rules.API) ([]rules.ValidationIssue, e
 // VerifyAndLintReaderTarget verifies an already opened named input, or an
 // anonymous stream when path is empty. It does not reopen the source.
 func VerifyAndLintReaderTarget(r io.Reader, api rules.API, path string) ([]rules.ValidationIssue, error) {
-	return verifyAndLintReaderContext(r, api, rules.WithTargetFstab(context.Background(), path))
+	return VerifyAndLintReaderContext(r, api, rules.WithTargetFstab(context.Background(), path))
 }
 
-func verifyAndLintReaderContext(r io.Reader, api rules.API, ctx context.Context) ([]rules.ValidationIssue, error) {
+// VerifyAndLintReaderContext verifies an already opened input using ctx to
+// convey target identity and optional live-check settings.
+func VerifyAndLintReaderContext(r io.Reader, api rules.API, ctx context.Context) ([]rules.ValidationIssue, error) {
 	entries, err := core.ParseFstab(r)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse: %w", err)

@@ -13,7 +13,7 @@ import (
 	"github.com/arran4/vifstab/internal/txtar"
 )
 
-func verify(file, snapshot, capture string, static, unredacted bool, seen map[string]bool) error {
+func verify(file, snapshot, capture string, static, unredacted, checkLiveMounts bool, seen map[string]bool) error {
 	if seen["snapshot"] && snapshot == "" {
 		return fmt.Errorf("--snapshot requires a non-empty input path")
 	}
@@ -24,7 +24,16 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 		if capture != "" || seen["static"] || seen["file"] || seen["unredacted"] {
 			return fmt.Errorf("--snapshot cannot be combined with --file, --capture, --static or --unredacted")
 		}
+		if checkLiveMounts {
+			return fmt.Errorf("--check-live-mounts cannot be combined with --snapshot")
+		}
 		return verifySnapshot(snapshot)
+	}
+	if checkLiveMounts && static {
+		return fmt.Errorf("--check-live-mounts cannot be combined with --static")
+	}
+	if checkLiveMounts && capture != "" {
+		return fmt.Errorf("--check-live-mounts cannot be combined with --capture")
 	}
 	if unredacted && capture == "" {
 		return fmt.Errorf("--unredacted requires --capture")
@@ -49,9 +58,9 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 	defer closeInput()
 	if capture != "" {
 		if unredacted {
-			fmt.Fprintln(os.Stderr, "Warning: unredacted capture includes sensitive identifiers, paths and credentials. Review before sharing.")
+			_, _ = fmt.Fprintln(os.Stderr, "Warning: unredacted capture includes sensitive identifiers, paths and credentials. Review before sharing.")
 		} else {
-			fmt.Fprintln(os.Stderr, "Capture redacts private values; review before sharing. Redaction can change validation findings.")
+			_, _ = fmt.Fprintln(os.Stderr, "Capture redacts private values; review before sharing. Redaction can change validation findings.")
 		}
 		result, err := txtar.CaptureReader(context.Background(), api, input, unredacted)
 		if err != nil {
@@ -69,7 +78,11 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 	if file == "-" {
 		target = ""
 	}
-	issues, err := editor.VerifyAndLintReaderTarget(input, api, target)
+	ctx := rules.WithTargetFstab(context.Background(), target)
+	if checkLiveMounts {
+		ctx = rules.WithLiveMountChecks(ctx)
+	}
+	issues, err := editor.VerifyAndLintReaderContext(input, api, ctx)
 	if err != nil {
 		return applicationError(err)
 	}

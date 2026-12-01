@@ -9,11 +9,12 @@ Subcommands:
 
 
 Flags:
-    {{formatFlagRow 19 25 "--file string" "(default: \"/etc/fstab\")" "File to verify or capture; - selects stdin."}}
-    {{formatFlagRow 19 25 "--snapshot string" "(default: \"\")" "Verify an isolated TXTAR snapshot; - selects stdin."}}
-    {{formatFlagRow 19 25 "--capture string" "(default: \"\")" "Save a private TXTAR support case, including failed verification; - selects stdout."}}
-    {{formatFlagRow 19 25 "--static" "(default: false)" "Run host-independent checks; live observations remain unchecked/unknown."}}
-    {{formatFlagRow 19 25 "--unredacted" "(default: false)" "Retain sensitive values in an explicit capture."}}
+    {{formatFlagRow 21 25 "--file string" "(default: \"/etc/fstab\")" "File to verify or capture; - selects stdin."}}
+    {{formatFlagRow 21 25 "--snapshot string" "(default: \"\")" "Verify an isolated TXTAR snapshot; - selects stdin."}}
+    {{formatFlagRow 21 25 "--capture string" "(default: \"\")" "Save a private TXTAR support case, including failed verification; - selects stdout."}}
+    {{formatFlagRow 21 25 "--static" "(default: false)" "Run host-independent checks; live observations remain unchecked/unknown."}}
+    {{formatFlagRow 21 25 "--unredacted" "(default: false)" "Retain sensitive values in an explicit capture."}}
+    {{formatFlagRow 21 25 "--check-live-mounts" "(default: false)" "Compare fstab against active host mountinfo (live only)."}}
 
 Positional Arguments:
     {{formatHelpRow 13 "[operands...]" "No positional operands are accepted."}}

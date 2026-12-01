@@ -27,3 +27,22 @@ func TargetFstabSpecified(ctx context.Context) bool {
 	_, ok := ctx.Value(targetFstabKey{}).(string)
 	return ok
 }
+
+type liveMountChecksKey struct{}
+
+// WithLiveMountChecks opts into optional live mountinfo and ESP permission checks.
+func WithLiveMountChecks(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, liveMountChecksKey{}, true)
+}
+
+// LiveMountChecksEnabled reports whether optional live mount checks are enabled.
+func LiveMountChecksEnabled(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	enabled, _ := ctx.Value(liveMountChecksKey{}).(bool)
+	return enabled
+}

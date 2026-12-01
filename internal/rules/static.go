@@ -11,6 +11,7 @@ type StaticAPI struct{}
 
 var _ API = StaticAPI{}
 var _ FilesystemSupportProvider = StaticAPI{}
+var _ MountInfoProvider = StaticAPI{}
 
 func (StaticAPI) CheckFileExists(string) FileExistsResult  { return Unknown }
 func (StaticAPI) CheckBlockDeviceExists(string) ExistState { return Unknown }
@@ -22,3 +23,4 @@ func (StaticAPI) GetBlockDevices() (BlockDeviceInventory, error) {
 	return BlockDeviceInventory{Available: false}, ErrStaticObservation
 }
 func (StaticAPI) GetSupportedFilesystems() (map[string]bool, error) { return nil, ErrStaticObservation }
+func (StaticAPI) GetMountInfo() ([]MountInfoEntry, error)           { return nil, ErrStaticObservation }

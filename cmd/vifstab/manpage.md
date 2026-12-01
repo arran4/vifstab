@@ -8,7 +8,7 @@ vifstab - Verify Linux fstab configurations and explicitly edit with linting and
 
 vifstab
 
-vifstab verify [--file PATH|-] [--static] [--capture FILE|-] [--unredacted]
+vifstab verify [--file PATH|-] [--static] [--check-live-mounts] [--capture FILE|-] [--unredacted]
 
 vifstab verify --snapshot FILE|-
 
@@ -92,6 +92,11 @@ interface has been replaced. **verify --static** runs host-independent rule chec
 device, path/account and kernel observations remain unchecked/unknown.
 The mode is printed explicitly; unknown is not a failure and no host fallback
 is used. Structural/option errors still block. Edit preflight is not implemented.
+
+**verify --check-live-mounts** opts into live comparison between configured
+fstab options and active mounts observed via `/proc/self/mountinfo` (when
+correlated by mountpoint and source), ignoring benign kernel-added options. It
+cannot be combined with `--static`, `--snapshot`, or `--capture`.
 
 **verify --capture FILE** saves a bounded support archive from the same validation
 pass, even when blocking findings or a bounded parser failure cause exit 1.
