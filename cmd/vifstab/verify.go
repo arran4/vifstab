@@ -17,16 +17,17 @@ var _ Cmd = (*Verify)(nil)
 
 type Verify struct {
 	*RootCmd
-	Flags         *flag.FlagSet
-	file          string
-	snapshot      string
-	capture       string
-	static        bool
-	unredacted    bool
-	seen          map[string]bool
-	operands      []string
-	SubCommands   map[string]func() Cmd
-	CommandAction func(c *Verify) error
+	Flags           *flag.FlagSet
+	file            string
+	snapshot        string
+	capture         string
+	static          bool
+	unredacted      bool
+	checkLiveMounts bool
+	seen            map[string]bool
+	operands        []string
+	SubCommands     map[string]func() Cmd
+	CommandAction   func(c *Verify) error
 }
 
 type UsageDataVerify struct {
@@ -76,6 +77,9 @@ func (c *Verify) Execute(args []string) (err error) {
 
 	fs.BoolVar(&c.unredacted, "unredacted", c.unredacted, "Retain sensitive values in an explicit capture.")
 
+	fs.BoolVar(&c.checkLiveMounts, "checkLiveMounts", c.checkLiveMounts, "Compare fstab against active host mountinfo (live only).")
+	fs.BoolVar(&c.checkLiveMounts, "check-live-mounts", c.checkLiveMounts, "Compare fstab against active host mountinfo (live only).")
+
 	remainingArgs, dashDashSeen, err = parseGoFlags(fs, args, c.commandPath())
 	if err != nil {
 		if err == flag.ErrHelp {
@@ -111,6 +115,15 @@ func (c *Verify) Execute(args []string) (err error) {
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "unredacted" {
 			seenFlags["unredacted"] = true
+		}
+	})
+
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "checkLiveMounts" {
+			seenFlags["checkLiveMounts"] = true
+		}
+		if f.Name == "check-live-mounts" {
+			seenFlags["checkLiveMounts"] = true
 		}
 	})
 
@@ -158,11 +171,13 @@ func (c *RootCmd) NewVerify() *Verify {
 	set.BoolVar(&v.static, "static", false, "Run host-independent checks; live observations remain unchecked/unknown.")
 
 	set.BoolVar(&v.unredacted, "unredacted", false, "Retain sensitive values in an explicit capture.")
+
+	set.BoolVar(&v.checkLiveMounts, "check-live-mounts", false, "Compare fstab against active host mountinfo (live only).")
 	set.Usage = v.Usage
 
 	v.CommandAction = func(c *Verify) error {
 
-		err := cli.Verify(c.file, c.snapshot, c.capture, c.static, c.unredacted, c.seen, c.operands...)
+		err := cli.Verify(c.file, c.snapshot, c.capture, c.static, c.unredacted, c.checkLiveMounts, c.seen, c.operands...)
 		if err != nil {
 			var exitCode *cmd.ErrExitCode
 			if errors.As(err, &exitCode) {

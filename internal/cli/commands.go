@@ -30,16 +30,17 @@ import (
 //	capture: --capture (default: "") Save a private TXTAR support case, including failed verification; - selects stdout.
 //	static: --static (default: false) Run host-independent checks; live observations remain unchecked/unknown.
 //	unredacted: --unredacted (default: false) Retain sensitive values in an explicit capture.
+//	checkLiveMounts: --check-live-mounts (default: false) Compare fstab against active host mountinfo (live only).
 //	seen: (flag presence) Explicitly supplied flags.
 //	operands: ... No positional operands are accepted.
-func Verify(file string, snapshot string, capture string, static bool, unredacted bool, seen map[string]bool, operands ...string) error {
+func Verify(file string, snapshot string, capture string, static bool, unredacted bool, checkLiveMounts bool, seen map[string]bool, operands ...string) error {
 	if !seen["file"] {
 		file = vifstab.DefaultFile
 	}
 	if err := noOperands("vifstab verify", operands); err != nil {
 		return err
 	}
-	return verify(file, snapshot, capture, static, unredacted, seen)
+	return verify(file, snapshot, capture, static, unredacted, checkLiveMounts, seen)
 
 }
 

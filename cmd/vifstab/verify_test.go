@@ -30,6 +30,7 @@ func TestVerify_Execute(t *testing.T) {
 	args = append(args, "test")
 	args = append(args, "--static")
 	args = append(args, "--unredacted")
+	args = append(args, "--check-live-mounts")
 
 	err := cmd.Execute(args)
 	if err != nil {
@@ -54,6 +55,9 @@ func TestVerify_Execute(t *testing.T) {
 	}
 	if cmd.unredacted != true {
 		t.Errorf("Expected unredacted to be true, got '%v'", cmd.unredacted)
+	}
+	if cmd.checkLiveMounts != true {
+		t.Errorf("Expected checkLiveMounts to be true, got '%v'", cmd.checkLiveMounts)
 	}
 }
 

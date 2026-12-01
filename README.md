@@ -19,6 +19,8 @@ go build -o vifstab ./cmd/vifstab
 Bare invocation verifies `/etc/fstab` without changing it. No elevation is
 performed automatically. Live observations reflect the current host; static
 verification does not query host devices, accounts or supported filesystems.
+Add `--check-live-mounts` on `verify` to compare configured options against
+active `/proc/self/mountinfo` mounts.
 
 ## What you can do
 
