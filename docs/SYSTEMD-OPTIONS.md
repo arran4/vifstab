@@ -1,11 +1,7 @@
-# Offline systemd generator-option checks
-
-The shared `systemd-options` rule validates `x-systemd.*` independently of native
-filesystem rules. It also covers swap, bind and unknown filesystem types. Native
-option handlers delegate this namespace, so each finding appears once. The rule
-uses the ordered `OptionSet`; it never normalises or rewrites options and visits
-systemd occurrences in source order. Different rule families retain their own
-normal reporting order.
+---
+title: "Offline systemd generator-option checks"
+---
+Known `x-systemd.*` options are checked offline across filesystem types, including swap and bind. Options retain their order and spelling.
 
 These checks need no daemon, systemd installation, mountpoint, mounted filesystem
 or block-device access. They do not run `systemctl` or alter process credentials.
@@ -66,13 +62,7 @@ once per entry containing known systemd options. A distro version, PID1 name or
 executable filename is not used as a substitute. This does not claim systemd is
 installed, absent or the active init system.
 
-Integrations/fixtures can supply `options.TargetSystemdVersion` (positive Major)
-in the existing rules cache at `options.SystemdVersionKey`. Decimal fixture
-strings are also supported. The value identifies an explicitly supplied target,
-which may differ from the host. No new CLI option or host probe is introduced.
-An option whose documented introduction is newer than a trustworthy supplied
-target generates a version warning. Warnings follow the existing blocking policy;
-unknown observations never become unsupported-version warnings.
+A recorded explicit target version may inform version-specific warnings. Ordinary CLI verification does not detect the installed systemd version and cannot establish support for a specific generator version.
 
 The catalogue was checked against the upstream
 [systemd.mount source at ec106549](https://github.com/systemd/systemd/blob/ec1065495802b32b42728914c29cc7252a9910fb/man/systemd.mount.xml),
@@ -85,20 +75,5 @@ in [v256](https://github.com/systemd/systemd/blob/v256/man/systemd.mount.xml); t
 current manual's combined v220 note is not applied to both path-option names.
 This is a versioned, deliberately bounded catalogue, not complete emulation of a
 particular generator, installed helpers, optional build features or initrd context.
-The Go implementation introduces no runtime dependency on upstream systemd code.
 
-## Reproducible cases
 
-```sh
-go test ./internal/rules/options/... -run 'TestSystemd'
-go test ./internal/rules/builtin -run '^TestAllTxtarRules$/^testdata$/^systemd_options_'
-go test ./internal/rules/builtin -run '^TestSystemd'
-```
-
-Five TXTAR fixtures exercise syntax, ordinary/EFI automount examples, context,
-repetition, supplied old/unknown versions and escaped values. Their option fields
-also round-trip through formatting. A complete-registry test covers sixteen
-filesystem/dialect names and proves systemd diagnostics occur once, including
-swap/bind/unknown types. Unit tests cover all catalogue shapes, documented version
-boundaries, invalid/unknown version observations, duration overflow and malformed
-input. Fuzz seeds exercise parser bounds without systemd or host data.

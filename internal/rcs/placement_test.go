@@ -1,61 +1,91 @@
 package rcs
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
-type archiveOSLookup struct{}
-func (archiveOSLookup) Stat(path string) (os.FileInfo, error) { return os.Stat(path) }
-func (archiveOSLookup) Lstat(path string) (os.FileInfo, error) { return os.Lstat(path) }
+type archiveFixture map[string]os.FileMode
+
+func (a archiveFixture) Stat(path string) (os.FileInfo, error) {
+	return a.Lstat(path)
+}
+
+func (a archiveFixture) Lstat(path string) (os.FileInfo, error) {
+	mode, ok := a[path]
+	if !ok {
+		return nil, fs.ErrNotExist
+	}
+	return archiveInfo{mode: mode, name: filepath.Base(path)}, nil
+}
+
+type archiveInfo struct {
+	mode os.FileMode
+	name string
+}
+
+func (i archiveInfo) Name() string       { return i.name }
+func (i archiveInfo) Size() int64        { return 0 }
+func (i archiveInfo) Mode() os.FileMode  { return i.mode }
+func (i archiveInfo) ModTime() time.Time { return time.Time{} }
+func (i archiveInfo) IsDir() bool        { return i.mode.IsDir() }
+func (i archiveInfo) Sys() any           { return nil }
 
 func TestConventionalArchiveDiscovery(t *testing.T) {
+	const root = "/fixture"
 	for _, tc := range []struct {
 		name string
-		adjacent, rcsDir, rcsArchive, systemArchive, systemFile, explicit bool
+		adjacent, rcsDir, rcsArchive, systemArchive, systemFile, explicit, enable bool
 		want string
-		fail bool
+		active, existing, fail bool
 	}{
-		{name:"adjacent default", want:"sample,v"},
-		{name:"existing RCS directory", rcsDir:true, want:"RCS/sample,v"},
-		{name:"existing adjacent beats empty RCS directory", adjacent:true, rcsDir:true, want:"sample,v"},
-		{name:"existing conventional archive", rcsDir:true, rcsArchive:true, want:"RCS/sample,v"},
-		{name:"both histories", adjacent:true, rcsDir:true, rcsArchive:true, fail:true},
-		{name:"system default", systemFile:true, want:"state/sample,v"},
-		{name:"system RCS directory override", systemFile:true, rcsDir:true, want:"RCS/sample,v"},
-		{name:"system existing adjacent override", systemFile:true, adjacent:true, want:"sample,v"},
-		{name:"competing system history", systemFile:true, systemArchive:true, rcsDir:true, fail:true},
-		{name:"explicit override", explicit:true, adjacent:true, rcsDir:true, rcsArchive:true, want:"explicit/sample,v"},
-	}{
-		t.Run(tc.name, func(t *testing.T){
-			root:=t.TempDir()
-			source:=filepath.Join(root,"sample")
-			mkdir:=func(name string){t.Helper(); if err:=os.Mkdir(filepath.Join(root,name),0700);err!=nil{t.Fatal(err)}}
-			write:=func(name string){t.Helper(); if err:=os.WriteFile(filepath.Join(root,name),[]byte("fixture"),0600);err!=nil{t.Fatal(err)}}
-			if tc.rcsDir {mkdir("RCS")}
-			if tc.adjacent {write("sample,v")}
-			if tc.rcsArchive {write("RCS/sample,v")}
-			if tc.systemArchive {mkdir("state");write("state/sample,v")}
-			explicit:=""
-			if tc.explicit {explicit=filepath.Join(root,"explicit")}
-			got,err:=SelectArchive(archiveOSLookup{},source,explicit,filepath.Join(root,"state"),tc.systemFile)
+		{name: "ordinary no opt-in", want: "sample,v"},
+		{name: "explicit enable adjacent", enable: true, want: "sample,v", active: true},
+		{name: "existing RCS directory", rcsDir: true, want: "RCS/sample,v", active: true},
+		{name: "existing adjacent beats empty RCS directory", adjacent: true, rcsDir: true, want: "sample,v", active: true, existing: true},
+		{name: "existing conventional archive", rcsDir: true, rcsArchive: true, want: "RCS/sample,v", active: true, existing: true},
+		{name: "both histories", adjacent: true, rcsDir: true, rcsArchive: true, fail: true},
+		{name: "system default", systemFile: true, want: "state/sample,v", active: true},
+		{name: "system RCS directory override", systemFile: true, rcsDir: true, want: "RCS/sample,v", active: true},
+		{name: "system existing adjacent override", systemFile: true, adjacent: true, want: "sample,v", active: true, existing: true},
+		{name: "competing system history", systemFile: true, systemArchive: true, rcsDir: true, fail: true},
+		{name: "explicit override", explicit: true, adjacent: true, rcsDir: true, rcsArchive: true, want: "explicit/sample,v", active: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := archiveFixture{}
+			if tc.rcsDir { f[root+"/RCS"] = os.ModeDir | 0700 }
+			if tc.adjacent { f[root+"/sample,v"] = 0600 }
+			if tc.rcsArchive { f[root+"/RCS/sample,v"] = 0600 }
+			if tc.systemArchive {
+				f[root+"/state"] = os.ModeDir | 0700
+				f[root+"/state/sample,v"] = 0600
+			}
+			explicit := ""
+			if tc.explicit { explicit = root+"/explicit" }
+			got, err := SelectArchive(f, root+"/sample", explicit, root+"/state", tc.systemFile, tc.enable)
 			if tc.fail {
-				if err==nil {t.Fatal("ambiguous history accepted")}
+				if err == nil { t.Fatal("ambiguous history accepted") }
 				return
 			}
-			if err!=nil||got.Path!=filepath.Join(root,tc.want){t.Fatalf("got %+v %v want %s",got,err,tc.want)}
-			if _,err:=os.Stat(filepath.Join(root,"explicit"));!os.IsNotExist(err){t.Fatal("selection created explicit directory")}
-			if !tc.systemArchive {if _,err:=os.Stat(filepath.Join(root,"state"));!os.IsNotExist(err){t.Fatal("selection created state directory")}}
+			if err != nil || got.Path != filepath.Join(root, tc.want) || got.Enabled != tc.active || got.Existing != tc.existing {
+				t.Fatalf("got %+v %v, want %s enabled=%v existing=%v", got, err, tc.want, tc.active, tc.existing)
+			}
 		})
 	}
 }
 
 func TestArchiveSelectionRefusesNonregularAndUnresolvedPaths(t *testing.T) {
-	root:=t.TempDir()
-	source:=filepath.Join(root,"sample")
-	if err:=os.Symlink("missing",source+",v");err!=nil{t.Fatal(err)}
-	if _,err:=SelectArchive(archiveOSLookup{},source,"","",false);err==nil{t.Fatal("archive symlink accepted")}
-	if _,err:=SelectArchive(archiveOSLookup{},"relative/path","","",false);err==nil{t.Fatal("relative unresolved source accepted")}
-	if _,err:=SelectArchive(archiveOSLookup{},filepath.Join(root,"other"),"","",true);err==nil{t.Fatal("invented system default")}
+	f := archiveFixture{"/fixture/sample,v": os.ModeSymlink | 0777}
+	if _, err := SelectArchive(f, "/fixture/sample", "", "", false, false); err == nil {
+		t.Fatal("archive symlink accepted")
+	}
+	if _, err := SelectArchive(f, "relative/path", "", "", false, false); err == nil {
+		t.Fatal("relative unresolved source accepted")
+	}
+	if _, err := SelectArchive(f, "/fixture/other", "", "", true, false); err == nil {
+		t.Fatal("invented system default")
+	}
 }

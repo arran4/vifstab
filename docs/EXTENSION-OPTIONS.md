@@ -1,5 +1,6 @@
-# Extension mount options
-
+---
+title: Extension mount options
+---
 The shared option registry distinguishes known value shapes from unverified
 extensions. Unknown ordinary options remain errors. Unknown `x-`, `X-` and
 `x-systemd.` keys produce **nonblocking information** stating that their syntax
@@ -33,27 +34,5 @@ anything, inspect a subdirectory, establish helper/kernel support, or verify the
 privileges needed to apply an option. `X-mount.subdir` has upstream applicability
 limits; accepting its string does not prove it will take effect.
 
-The shared map entry point gives explicitly registered validators precedence.
-The eight older filesystem rules with custom option loops delegate extension
-handling to that same policy, retaining their existing native-option checks and
-messages. Btrfs now uses the existing quote-aware `SplitOptions` as well.
-The dedicated shared systemd rule owns lower-case `x-systemd.*`, including unknown
-newer names; native filesystem option maps delegate that namespace. See
-[systemd checks](SYSTEMD-OPTIONS.md). Explicit map validators retain their ordinary
-per-option API behavior. `X-systemd.*` is an ordinary `X-` extension, not an
-alias for systemd's lower-case namespace. The separate repeated-value API in #189
-is not a dependency of this policy.
 
-Run deterministic catalogue and actual-filesystem regression cases:
-
-```sh
-go test ./internal/rules/options/... -run 'TestExtensionPolicy|TestRegisteredSystemdValidator|TestNoValueOption'
-go test ./internal/rules/builtin -run 'TestAllTxtarRules/.*/.*/testdata/extension_policy.txtar'
-```
-
-The thirteen TXTAR fixtures cover ext4, vfat, tmpfs, NFS, XFS, Btrfs, f2fs, JFS,
-nilfs2, romfs, cramfs, BFS and SSHFS. Each checks known value shapes, malformed known
-values and future extension diagnostics through that filesystem's actual rule.
-
-SSHFS keeps its existing capitalized SSH option passthrough, while distinct `X-`
-userspace options still reach the shared validators and unverified policy.
+Lowercase `x-systemd.*` options have separate [systemd checks](SYSTEMD-OPTIONS.md). Uppercase `X-systemd.*` is a distinct generic extension. SSHFS retains its capitalized SSH option handling.

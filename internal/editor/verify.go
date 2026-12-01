@@ -52,7 +52,13 @@ func VerifyAndLint(cfg config.Config, api rules.API) ([]rules.ValidationIssue, e
 // VerifyAndLintReader lints fstab entries directly from an io.Reader.
 // The caller supplied data does not imply a host fstab path.
 func VerifyAndLintReader(r io.Reader, api rules.API) ([]rules.ValidationIssue, error) {
-	return verifyAndLintReaderContext(r, api, context.Background())
+	return VerifyAndLintReaderTarget(r, api, "")
+}
+
+// VerifyAndLintReaderTarget verifies an already opened named input, or an
+// anonymous stream when path is empty. It does not reopen the source.
+func VerifyAndLintReaderTarget(r io.Reader, api rules.API, path string) ([]rules.ValidationIssue, error) {
+	return verifyAndLintReaderContext(r, api, rules.WithTargetFstab(context.Background(), path))
 }
 
 func verifyAndLintReaderContext(r io.Reader, api rules.API, ctx context.Context) ([]rules.ValidationIssue, error) {

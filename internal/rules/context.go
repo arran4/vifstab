@@ -17,3 +17,13 @@ func TargetFstabFromContext(ctx context.Context) string {
 	}
 	return ""
 }
+
+// TargetFstabSpecified distinguishes an anonymous stream from legacy rule callers
+// that intentionally use their default target.
+func TargetFstabSpecified(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	_, ok := ctx.Value(targetFstabKey{}).(string)
+	return ok
+}

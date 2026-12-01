@@ -1,40 +1,33 @@
-# Save behaviour and limitations
+---
+title: "Save behaviour and limitations"
+---
+Editing is experimental. Keep an independent backup and use disposable copies
+for testing. RCS currently cannot reliably recover earlier revisions; do not
+rely on it as your only backup.
 
-Saving an existing regular file uses a temporary file in the effective target's
-directory, followed by file sync, atomic rename and directory sync. File sync,
-rename and directory-sync errors are reported; an error after rename can mean
-the new content is already installed. Backup/versioning is a separate later
-stage and can also fail after the destination has changed.
+The editor runs with your credentials on a temporary copy, then checks the
+configuration. Saving replaces the resolved regular-file target with a
+same-directory temporary file; existing symbolic links are retained.
+Broken links, loops and nonregular targets are rejected. The editor checks
+source identity and contents for changes before replacement. A detected
+conflict refuses the save and attempts to retain the edited copy. These checks
+are optimistic, not a lock or guarantee against concurrent writers. In-place
+formatting does not yet have equivalent source drift detection.
 
-For a configured symlink, the save resolves the link and replaces its regular
-target. It preserves the link itself, including relative links, chains and
-links in parent directories. Resolution happens before interpreting `..`.
-Broken links, loops, inaccessible metadata, missing parent directories and
-non-regular targets are rejected. An absent ordinary file in an existing
-directory may be created, including through a linked parent directory. A
-detected change to the resolved path during replacement preparation is refused.
+Current saves attempt to preserve ownership, permission bits, ACLs and
+extended attributes. The current default is strict; supported and best-effort
+are available with --metadata-policy. Platform and filesystem support differ,
+and this is not a guarantee that all metadata is preserved. The policy is
+under review: best-effort preservation and clear documentation are planned.
+Verification reports observed unsafe permissions; it does not repair them.
 
-Before opening the editor, the workflow snapshots the resolved path, file
-identity, mode, size, modification time and a SHA-256 content digest. It verifies
-the snapshot around the initial read and again immediately before rename.
-Detected content changes, inode replacements, creation/deletion or retargeting
-refuse the save without updating RCS or running the post-save systemd action.
-Unavailable observations also refuse the save; they are not reported as proof
-of a conflict. An unchanged new-file destination may still be created.
+After replacement, a directory-sync, RCS or reload failure may mean the new
+file is already installed. Read the error and inspect the destination before
+retrying. If a private recovery file is reported, reconcile it with the live
+file and remove the copy when no longer needed. Recovery creation may fail;
+do not assume a recovery copy exists without checking its reported path.
 
-After a refused edit save, the diagnostic names a new mode-0600 recovery file
-containing the edited content. Reconcile that copy with the current destination
-and retry; delete the copy when finished because it may contain private data.
-If creating that copy fails, the original editor temporary file is retained and
-named in the error instead. Recovery files are not automatically imported or
-restored, and have no crash-durability guarantee. In-place formatting does not
-yet capture a pre-format snapshot and therefore has no session conflict check.
-
-These path-based checks are optimistic. A writer can still race the final
-comparison and rename; they are not a filesystem transaction or protection from
-hostile directory changes. Do not edit files in directories controlled by
-another user. The existing save copies permission bits only; preserving
-ownership, ACLs, xattrs, security labels
-and special mode bits remains #155. RCS path identity and concurrent history
-updates remain #156. These limitations apply to editing and in-place formatting;
-do not treat this save path as production-safe until they are addressed.
+Current history uses a caller cache directory and basename-based archive names.
+For alternate files, specify separate backup directories to avoid collisions.
+Conventional persistent RCS placement and recovery of the original bytes before
+replacement are planned, not available guarantees today.
