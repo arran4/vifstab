@@ -1,0 +1,22 @@
+End-to-end diagram test on a real MBR disk image with Linux and swap partitions.
+-- IMAGE.json --
+{
+  "disk_size": 20971520,
+  "sector_size": 512,
+  "table_type": "mbr",
+  "partitions": [
+    {"start": 1048576, "size": 4194304, "type": "0x83"},
+    {"start": 10485760, "size": 4194304, "type": "0x82"}
+  ]
+}
+-- STDOUT.txt --
+Partition Table: mbr
+Disk Size: 20971520 bytes
+
+Partition 1: Start 1048576, Size 4194304
+  Type: 0x83
+Partition 2: Start 10485760, Size 4194304
+  Type: 0x82
+
+Visual Diagram:
+[---AAAAAAAAAAAA---------------BBBBBBBBBBBB------------------]

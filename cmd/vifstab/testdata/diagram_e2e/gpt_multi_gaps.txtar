@@ -1,0 +1,22 @@
+End-to-end diagram test on a real GPT disk image with multiple unequal partitions and unallocated gaps.
+-- IMAGE.json --
+{
+  "disk_size": 20971520,
+  "sector_size": 512,
+  "table_type": "gpt",
+  "partitions": [
+    {"start": 1048576, "size": 2097152, "type": "esp", "name": "EFI"},
+    {"start": 8388608, "size": 6291456, "type": "linux", "name": "ROOT"}
+  ]
+}
+-- STDOUT.txt --
+Partition Table: gpt
+Disk Size: 20971520 bytes
+
+Partition 1: Start 1048576, Size 2097152
+  Type: C12A7328-F81F-11D2-BA4B-00A0C93EC93B
+Partition 2: Start 8388608, Size 6291456
+  Type: 0FC63DAF-8483-4772-8E79-3D69D8477DE4
+
+Visual Diagram:
+[---AAAAAA---------------BBBBBBBBBBBBBBBBBB------------------]

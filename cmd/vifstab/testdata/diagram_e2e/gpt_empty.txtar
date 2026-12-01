@@ -1,0 +1,15 @@
+End-to-end diagram test on a real GPT disk image with no partitions.
+-- IMAGE.json --
+{
+  "disk_size": 4194304,
+  "sector_size": 512,
+  "table_type": "gpt",
+  "partitions": []
+}
+-- STDOUT.txt --
+Partition Table: gpt
+Disk Size: 4194304 bytes
+
+
+Visual Diagram:
+[------------------------------------------------------------]
