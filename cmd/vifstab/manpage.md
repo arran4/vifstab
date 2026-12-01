@@ -144,6 +144,16 @@ Suggestions may occur in diagnostic text. Rule families include structure,
 filesystem support, sources/targets, device identity/partition roles and
 filesystem-specific options. Accepted extension options may remain unverified.
 
+Unknown x-, X- and x-systemd. mount options produce nonblocking unverified
+information. Known generic extension value shapes are checked, including octal
+mkdir modes, bare X-mount.noloop and a nonempty X-mount.subdir value. Registered
+flag options reject any explicit value, including an empty one. Case matters;
+x- and X- have different util-linux userspace retention semantics. No filesystem
+contents or installed systemd behavior are verified by accepting an extension.
+See docs/EXTENSION-OPTIONS.md in the source distribution.
+
+Known x-systemd.* options are checked offline; unknown names and unavailable target-version observations remain unverified. See docs/SYSTEMD-OPTIONS.md in the source distribution.
+
 Exit 0 means completion, including explicit abort. Exit 1 indicates blocking
 findings, usage errors or operational failure. A post-rename error does not imply
 that the destination still contains its old data.
