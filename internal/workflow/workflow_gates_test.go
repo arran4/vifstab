@@ -161,7 +161,7 @@ func TestReleaseAndSnapshotSafetyGates(t *testing.T) {
 	}
 
 	goreleaser := read(".goreleaser.yaml")
-	for _, req := range []string{"ghcr.io/arran4/vifstab", "amd64", "arm64", "THIRD_PARTY_NOTICES.txt", "org.opencontainers.image.source"} {
+	for _, req := range []string{"ghcr.io/arran4/vifstab", "amd64", "arm64", "THIRD_PARTY_NOTICES.txt", "org.opencontainers.image.source", "checksums.txt", "sha256"} {
 		if !strings.Contains(goreleaser, req) {
 			t.Errorf(".goreleaser.yaml missing %q", req)
 		}
@@ -170,6 +170,10 @@ func TestReleaseAndSnapshotSafetyGates(t *testing.T) {
 	ci := read(".github/workflows/ci.yml")
 	jobs := workflowRootSections(workflowRootSections(ci, 0)["jobs"], 2)
 
+	if !strings.Contains(jobs["go-test"], "govulncheck") {
+		t.Fatal("go-test must run govulncheck")
+	}
+
 	snapshot := jobs["goreleaser-snapshot"]
 	if snapshot == "" {
 		t.Fatal("missing goreleaser-snapshot job")
@@ -177,15 +181,17 @@ func TestReleaseAndSnapshotSafetyGates(t *testing.T) {
 	if strings.Contains(snapshot, "packages: write") || strings.Contains(snapshot, "docker/login-action") || strings.Contains(snapshot, "secrets.") {
 		t.Fatal("goreleaser-snapshot must not hold publication credentials")
 	}
-	if !strings.Contains(snapshot, "release --snapshot --clean") || !strings.Contains(snapshot, "scripts/test-container-images.sh") {
-		t.Fatal("goreleaser-snapshot must build and smoke-test snapshot images")
+	for _, req := range []string{"release --snapshot --clean", "scripts/test-container-images.sh", "1.26.11"} {
+		if !strings.Contains(snapshot, req) {
+			t.Fatalf("goreleaser-snapshot missing %q", req)
+		}
 	}
 
 	release := jobs["goreleaser"]
 	if release == "" {
 		t.Fatal("missing goreleaser job")
 	}
-	for _, req := range []string{"packages: write", "registry: ghcr.io", "needs: [route, golangci, go-test, go-vet, prepare-release-tag]"} {
+	for _, req := range []string{"packages: write", "registry: ghcr.io", "needs: [route, golangci, go-test, go-vet, prepare-release-tag]", "1.26.11"} {
 		if !strings.Contains(release, req) {
 			t.Errorf("goreleaser job missing %q", req)
 		}
