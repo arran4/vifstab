@@ -48,7 +48,7 @@ func TestConventionalArchiveDiscovery(t *testing.T) {
 		{name: "existing adjacent beats empty RCS directory", adjacent: true, rcsDir: true, want: "sample,v", active: true, existing: true},
 		{name: "existing conventional archive", rcsDir: true, rcsArchive: true, want: "RCS/sample,v", active: true, existing: true},
 		{name: "both histories", adjacent: true, rcsDir: true, rcsArchive: true, fail: true},
-		{name: "system default", systemFile: true, want: "state/sample,v", active: true},
+		{name: "system default", systemFile: true, want: "state/fstab,v", active: true},
 		{name: "system RCS directory override", systemFile: true, rcsDir: true, want: "RCS/sample,v", active: true},
 		{name: "system existing adjacent override", systemFile: true, adjacent: true, want: "sample,v", active: true, existing: true},
 		{name: "competing system history", systemFile: true, systemArchive: true, rcsDir: true, fail: true},
@@ -61,7 +61,7 @@ func TestConventionalArchiveDiscovery(t *testing.T) {
 			if tc.rcsArchive { f[root+"/RCS/sample,v"] = 0600 }
 			if tc.systemArchive {
 				f[root+"/state"] = os.ModeDir | 0700
-				f[root+"/state/sample,v"] = 0600
+				f[root+"/state/fstab,v"] = 0600
 			}
 			explicit := ""
 			if tc.explicit { explicit = root+"/explicit" }
