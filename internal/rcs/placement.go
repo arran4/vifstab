@@ -8,6 +8,9 @@ import (
 	"strings"
 )
 
+// DefaultSystemArchiveDir is the default state directory for system fstab RCS archives.
+const DefaultSystemArchiveDir = "/var/lib/vifstab"
+
 // ArchiveLocation describes a placement candidate, not permission to create or
 // modify it. Recheck selection before committing a save.
 type ArchiveLocation struct {
