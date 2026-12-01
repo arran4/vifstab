@@ -95,7 +95,7 @@ func openChecked(path string, acquire func(string) (metadata, error), check func
 		return nil, &os.PathError{Op: "open text input metadata", Path: path, Err: err}
 	}
 	if m == nil {
-		return nil, fmt.Errorf("text input metadata unavailable: no metadata handle")
+		return nil, fmt.Errorf("open text input metadata %q: no metadata handle", path)
 	}
 	info, err := m.Stat()
 	err = accessError(err)
@@ -103,7 +103,7 @@ func openChecked(path string, acquire func(string) (metadata, error), check func
 		err = check(info)
 	}
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("classify text input: %w", err), m.Close())
+		return nil, errors.Join(fmt.Errorf("classify text input %q: %w", path, err), m.Close())
 	}
 	f, err := m.ReadOnly()
 	if err != nil {
@@ -111,10 +111,10 @@ func openChecked(path string, acquire func(string) (metadata, error), check func
 		if f != nil {
 			err = errors.Join(err, f.Close())
 		}
-		return nil, errors.Join(fmt.Errorf("text input read access unavailable: %w", err), m.Close())
+		return nil, errors.Join(fmt.Errorf("open text input %q for reading: %w", path, err), m.Close())
 	}
 	if f == nil {
-		return nil, errors.Join(fmt.Errorf("text input read access unavailable: no data handle"), m.Close())
+		return nil, errors.Join(fmt.Errorf("open text input %q for reading: no data handle", path), m.Close())
 	}
 	opened, err := f.Stat()
 	err = accessError(err)
@@ -125,10 +125,10 @@ func openChecked(path string, acquire func(string) (metadata, error), check func
 		err = fmt.Errorf("text input identity changed")
 	}
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("verify opened text input: %w", err), f.Close(), m.Close())
+		return nil, errors.Join(fmt.Errorf("verify opened text input %q: %w", path, err), f.Close(), m.Close())
 	}
 	if err := m.Close(); err != nil {
-		return nil, errors.Join(fmt.Errorf("close text input metadata: %w", err), f.Close())
+		return nil, errors.Join(fmt.Errorf("close text input metadata %q: %w", path, err), f.Close())
 	}
 	return f, nil
 }

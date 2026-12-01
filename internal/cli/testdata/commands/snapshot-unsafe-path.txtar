@@ -9,4 +9,4 @@ Compiled, isolated support/verification regression: snapshot-unsafe-path.
 -- stdout.json --
 ""
 -- stderr.json --
-"Error: verify failed: failed to parse txtar file: unsafe path in archive: ../escape\n"
+"Error: verify failed: parse txtar snapshot \"-\": unsafe path in archive: ../escape\n"

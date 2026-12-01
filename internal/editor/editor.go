@@ -162,7 +162,7 @@ func EditAndLint(cfg config.Config, api rules.API, deps Dependencies) error {
 	// 1. Copy target file to temp
 	tempFile, err := os.CreateTemp("", "vifstab-*")
 	if err != nil {
-		return fmt.Errorf("failed to create temp file: %w", err)
+		return fmt.Errorf("create editor temporary file for %q: %w", cfg.FilePath, err)
 	}
 	keepTemp := false
 	defer func() {
@@ -176,10 +176,10 @@ func EditAndLint(cfg config.Config, api rules.API, deps Dependencies) error {
 			err = io.ErrShortWrite
 		}
 		_ = tempFile.Close()
-		return fmt.Errorf("failed to copy to temp file: %w", err)
+		return fmt.Errorf("write editor temporary file %q for %q: %w", tempFile.Name(), cfg.FilePath, err)
 	}
 	if err := tempFile.Close(); err != nil {
-		return fmt.Errorf("failed to close temp file: %w", err)
+		return fmt.Errorf("close editor temporary file %q for %q: %w", tempFile.Name(), cfg.FilePath, err)
 	}
 
 	if deps.Editor == nil {
@@ -201,19 +201,19 @@ func EditAndLint(cfg config.Config, api rules.API, deps Dependencies) error {
 	for {
 		// 2. Open Editor
 		if err := deps.Editor(tempFile.Name()); err != nil {
-			return fmt.Errorf("editor failed: %w", err)
+			return fmt.Errorf("run editor for %q: %w", cfg.FilePath, err)
 		}
 
 		// 3. Read and Lint
 		f, err := textinput.Open(tempFile.Name())
 		if err != nil {
-			return fmt.Errorf("failed to read edited file: %w", err)
+			return fmt.Errorf("open edited temporary file %q for %q: %w", tempFile.Name(), cfg.FilePath, err)
 		}
 
 		entries, err := core.ParseFstab(f)
 		_ = f.Close()
 		if err != nil {
-			return fmt.Errorf("failed to parse: %w", err)
+			return fmt.Errorf("failed to parse edited temporary file %q for %q: %w", tempFile.Name(), cfg.FilePath, err)
 		}
 
 		// Run rules
@@ -247,17 +247,20 @@ func EditAndLint(cfg config.Config, api rules.API, deps Dependencies) error {
 			fmt.Printf(" - [%s] %s (Line: %s)\n", s.Level, s.Message, s.Line)
 		}
 
-		fmt.Print("What now? (e)dit again, (c)ontinue and save anyway, (q)uit without saving: ")
-		scanner := bufio.NewScanner(deps.Input)
-		if !scanner.Scan() {
-			return fmt.Errorf("failed to read user input: %w", scanner.Err())
+		_, _ = fmt.Fprint(deps.Output, "What now? (e)dit again, (c)ontinue and save anyway, (q)uit without saving: ")
+		choiceLine, readErr := bufio.NewReader(deps.Input).ReadString('\n')
+		choice := strings.TrimSpace(choiceLine)
+		if readErr != nil && choice == "" {
+			if errors.Is(readErr, io.EOF) {
+				return fmt.Errorf("read validation prompt for %q: %w", cfg.FilePath, io.EOF)
+			}
+			return fmt.Errorf("read validation prompt for %q: %w", cfg.FilePath, readErr)
 		}
-		choice := scanner.Text()
 
 		if choice == "c" || choice == "C" {
 			break
 		} else if choice == "q" || choice == "Q" {
-			fmt.Println("Aborted.")
+			_, _ = fmt.Fprintln(deps.Output, "Aborted.")
 			return nil
 		}
 		// otherwise loop back to edit
@@ -266,7 +269,7 @@ func EditAndLint(cfg config.Config, api rules.API, deps Dependencies) error {
 	// 5. Save and Version
 	content, err := textinput.ReadFile(tempFile.Name())
 	if err != nil {
-		return fmt.Errorf("failed to read temp file for saving: %w", err)
+		return fmt.Errorf("read edited temporary file %q for saving %q: %w", tempFile.Name(), cfg.FilePath, err)
 	}
 
 	res, err := commitEditSnapshot(cfg, content, blockingValidationPassed, deps, &original)
@@ -433,7 +436,7 @@ func saveAndVersion(cfg config.Config, content []byte, fsLayer FS, original *des
 	dir := filepath.Dir(target.path)
 	tmpDest, err := fsLayer.CreateTemp(dir, "vifstab-tmp-*")
 	if err != nil {
-		res.Err = fmt.Errorf("failed to create temporary destination file: %w", err)
+		res.Err = fmt.Errorf("failed to create temporary destination file in %q for %q: %w", dir, target.path, err)
 		return res
 	}
 	defer func() { _ = fsLayer.Remove(tmpDest.Name()) }()
@@ -443,7 +446,7 @@ func saveAndVersion(cfg config.Config, content []byte, fsLayer FS, original *des
 			err = io.ErrShortWrite
 		}
 		_ = tmpDest.Close()
-		res.Err = fmt.Errorf("failed to write to temporary destination file: %w", err)
+		res.Err = fmt.Errorf("failed to write to temporary destination file %q for %q: %w", tmpDest.Name(), target.path, err)
 		return res
 	}
 	if target.info != nil {
@@ -468,12 +471,12 @@ func saveAndVersion(cfg config.Config, content []byte, fsLayer FS, original *des
 
 	if err := tmpDest.Sync(); err != nil {
 		_ = tmpDest.Close()
-		res.Err = fmt.Errorf("failed to sync temporary destination file: %w", err)
+		res.Err = fmt.Errorf("failed to sync temporary destination file %q for %q: %w", tmpDest.Name(), target.path, err)
 		return res
 	}
 
 	if err := tmpDest.Close(); err != nil {
-		res.Err = fmt.Errorf("failed to close temporary destination file: %w", err)
+		res.Err = fmt.Errorf("failed to close temporary destination file %q for %q: %w", tmpDest.Name(), target.path, err)
 		return res
 	}
 
@@ -481,11 +484,11 @@ func saveAndVersion(cfg config.Config, content []byte, fsLayer FS, original *des
 	// is an optimistic check, not protection from hostile directory races.
 	current, err := resolveTarget(cfg.FilePath, fsLayer)
 	if err != nil {
-		res.Err = fmt.Errorf("failed to recheck destination before replacement: %w", err)
+		res.Err = fmt.Errorf("failed to recheck destination %q before replacement: %w", cfg.FilePath, err)
 		return res
 	}
 	if current.path != target.path {
-		res.Err = fmt.Errorf("%w: symlink target changed", ErrConflict)
+		res.Err = fmt.Errorf("replace destination %q (symlink target changed from %q to %q): %w", cfg.FilePath, target.path, current.path, ErrConflict)
 		return res
 	}
 	if original != nil {
@@ -495,21 +498,21 @@ func saveAndVersion(cfg config.Config, content []byte, fsLayer FS, original *des
 		}
 	}
 	if err := fsLayer.Rename(tmpDest.Name(), target.path); err != nil {
-		res.Err = fmt.Errorf("failed to replace destination file: %w", err)
+		res.Err = fmt.Errorf("failed to replace destination file %q from %q: %w", target.path, tmpDest.Name(), err)
 		return res
 	}
 
 	res.Saved = true
 
 	if err := fsLayer.SyncDir(dir); err != nil {
-		res.Err = errors.Join(res.Err, fmt.Errorf("failed to sync directory after rename: %w", err))
+		res.Err = errors.Join(res.Err, fmt.Errorf("failed to sync directory %q after replacing %q: %w", dir, target.path, err))
 	}
 
 	if cfg.BackupDir != "" {
 		res.VersioningEnabled = true
 		rcsCfg := rcs.Config{Dir: cfg.BackupDir}
 		if err := rcs.Update(cfg.FilePath, content, rcsCfg, rcsFSAdapter{fs: fsLayer}); err != nil {
-			res.Err = errors.Join(res.Err, fmt.Errorf("rcs update failed: %w", err))
+			res.Err = errors.Join(res.Err, fmt.Errorf("rcs update failed for %q in %q: %w", cfg.FilePath, cfg.BackupDir, err))
 			return res
 		}
 		res.Versioned = true

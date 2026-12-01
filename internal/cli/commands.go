@@ -179,19 +179,24 @@ func Format(file string, inPlace bool, backupDir, metadataPolicy string, seen ma
 		return applicationError(editor.FormatInPlace(cfg, editor.DefaultDependencies(), format.Format))
 	}
 	var input io.Reader = os.Stdin
+	formatTarget := "stdin"
 	if useStdin {
 		if err := textinput.Check(os.Stdin); err != nil {
-			return err
+			return fmt.Errorf("inspect standard input for formatting: %w", err)
 		}
 	} else {
 		f, err := textinput.Open(file)
 		if err != nil {
-			return fmt.Errorf("open fstab %q for formatting: %w", file, err)
+			return fmt.Errorf("open fstab file %q for formatting: %w", file, err)
 		}
 		defer func() { _ = f.Close() }()
 		input = f
+		formatTarget = file
 	}
-	return format.Format(input, os.Stdout)
+	if err := format.Format(input, os.Stdout); err != nil {
+		return fmt.Errorf("write formatted fstab for %q: %w", formatTarget, err)
+	}
+	return nil
 }
 
 func stdinIsPiped(input interface{ Stat() (os.FileInfo, error) }) (bool, error) {
@@ -207,7 +212,12 @@ func stdinIsPiped(input interface{ Stat() (os.FileInfo, error) }) (bool, error) 
 // Flags:
 //
 //	devices: @1 1...1 Device or disk image.
-func Diagram(devices ...string) error { return diagram.Print(os.Stdout, devices[0]) }
+func Diagram(devices ...string) error {
+	if err := diagram.Print(os.Stdout, devices[0]); err != nil {
+		return fmt.Errorf("diagram %q: %w", devices[0], err)
+	}
+	return nil
+}
 
 // UEFI is a subcommand `vifstab uefi` -- Experimental live firmware correlation; unavailable observations remain unknown.
 //
@@ -218,7 +228,7 @@ func UEFI(operands ...string) error {
 	device, mountpoint := operands[0], operands[1]
 	info, err := uefi.Analyze(rules.ActualFS{}, uefi.ActualEFIProvider{}, device, mountpoint)
 	if err != nil {
-		return err
+		return fmt.Errorf("correlate uefi firmware for %q at %q: %w", device, mountpoint, err)
 	}
 	fmt.Print(uefi.FormatReport(info, device))
 	return nil
@@ -243,7 +253,7 @@ func Manpage(output string, operands ...string) error {
 func applicationError(err error) error {
 	var result *outcome.ApplicationOutcome
 	if errors.As(err, &result) {
-		return &cmd.ErrExitCode{Code: result.ExitCode, Err: result.Err}
+		return &cmd.ErrExitCode{Code: result.ExitCode, Err: err}
 	}
 	return err
 }

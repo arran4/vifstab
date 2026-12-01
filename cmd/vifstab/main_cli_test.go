@@ -214,7 +214,7 @@ func TestCaptureRetainsTechnicalValidationFailure(t *testing.T) {
 	output := filepath.Join(t.TempDir(), "case.txtar")
 	input := strings.Repeat("a", 70*1024) + "\n"
 	code, _, stderr := runCLI(t, bin, input, "verify", "--static", "--file", "-", "--capture", output, "--unredacted")
-	if code != 1 || !strings.Contains(stderr, "capture saved; verification failed") {
+	if code != 1 || !strings.Contains(stderr, "capture saved to") || !strings.Contains(stderr, output) || !strings.Contains(stderr, "failed:") {
 		t.Fatalf("code=%d, stderr=%q", code, stderr)
 	}
 	data, err := os.ReadFile(output)
