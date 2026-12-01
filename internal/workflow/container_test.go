@@ -59,17 +59,13 @@ func TestContainerReleaseConfiguration(t *testing.T) {
 			t.Errorf("tags %v, want %s", got, tc.want)
 		}
 	}
-	workflow := read(".github/workflows/container-snapshot.yml")
-	if strings.Contains(workflow, "packages: write") || strings.Contains(workflow, "docker/login-action") || strings.Contains(workflow, "secrets.") || strings.Contains(workflow, "pull_request_target") {
-		t.Fatal("snapshot workflow must not have publication credentials")
-	}
-	if !strings.Contains(workflow, "release --snapshot --clean") || !strings.Contains(workflow, "scripts/test-container-images.sh") {
-		t.Fatal("snapshot workflow must build and test actual images")
-	}
 	ci := read(".github/workflows/ci.yml")
 	snapshot := workflowJob(t, ci, "goreleaser-snapshot")
 	if strings.Contains(snapshot, "packages: write") || strings.Contains(snapshot, "docker/login-action") || strings.Contains(snapshot, "secrets.") {
 		t.Fatal("manual snapshot must not have publication credentials")
+	}
+	if !strings.Contains(snapshot, "release --snapshot --clean") || !strings.Contains(snapshot, "scripts/test-container-images.sh") {
+		t.Fatal("manual snapshot must build and test actual images")
 	}
 	release := workflowJob(t, ci, "goreleaser")
 	if !strings.Contains(release, "packages: write") || !strings.Contains(release, "registry: ghcr.io") {
