@@ -38,7 +38,7 @@ compatibility is a development goal and other fstab dialects are future work.
 
 The editor is experimental. Validation cannot prevent every boot failure.
 Saving through a symlink preserves the link and replaces its resolved regular-file target. Detected stale edits refuse replacement and retain an edited recovery copy. Metadata preservation defaults to `strict`; `--metadata-policy supported` permits unavailable xattr support, while `best-effort` reports metadata that could not be preserved. The flag applies to `edit` and `format --in-place`, not read-only formatting. RCS archive naming and recoverability remain under review. See docs/SAVE-SAFETY.md.
-Do not describe the current save workflow as production-safe.
+Test editing only on disposable copies; maintain an independent backup before changing a real system fstab.
 
 ## OPTIONS AND COMMANDS
 
@@ -120,9 +120,7 @@ provider inventory/observations JSON. Negative/unknown/permission states remain
 distinct. Serialization is deterministic; limits are 10 MiB total, 100 sections,
 2 MiB per section and 1024-byte names. Unsafe paths, ambiguous/duplicate sections,
 malformed/duplicate JSON, unsupported versions and delimiters are rejected.
-Legacy fixture forms remain supported. To add a regression, copy a reviewed
-capture to testdata, add expected/validationerrors.txt and optional options.txt
-with rule=all and format=level_prefix. See README for executable examples.
+Legacy snapshot forms remain supported.
 
 ## PROCESS AND SAVE BOUNDARIES
 
@@ -135,7 +133,7 @@ The save path writes a same-directory temporary file, applies permission bits,
 syncs the file, closes it, atomically renames it and syncs the directory.
 A later durability, backup or systemd error can return failure after the new fstab
 is installed. Inspect the diagnostic before retrying. Current RCS saves do not
-provide an unconditional guarantee of recovery of an earlier functional system.
+reliably recover earlier revisions. Do not rely on them as your only backup.
 
 ## FINDINGS AND STATUS
 
@@ -165,11 +163,11 @@ data=ordered; vifstab does not rewrite the mode automatically.
 
 ## TARGET OWNERSHIP AND PERMISSIONS VERIFICATION
 
-During verification and editing, `vifstab` inspects the selected effective target (`--file`, following symlinks via `stat`) once per file—including empty fstab files—for ownership, mode bits, and Linux POSIX access ACLs (`system.posix_acl_access`):
+During named live verification and editing, `vifstab` attempts to inspect the selected target (`--file`, following symlinks via `stat`) once per file—including empty fstab files—for ownership, mode bits, and Linux POSIX access ACLs (`system.posix_acl_access`):
 - A system target (`/etc/fstab`) triggers a warning if it is world-writable, owned by an unexpected non-root user, group-writable by a non-root group, or has ACL write access granted to non-root users.
 - Alternate user-specified fstab paths are warned if world-writable or if write ACLs expose write access to non-owners.
-- Secure configurations such as `0644` or `0600` root:root ownership produce no warnings.
-- Unavailable, unsupported, or unreadable metadata (including ACLs) remains unknown rather than emitting false positives, and `vifstab` never modifies permissions automatically.
+- The permission checks do not establish that a file is secure.
+- Unavailable, unsupported, or unreadable metadata (including ACLs) remains unknown rather than emitting false positives, and verification never changes permissions.
 - Permission issues are reported at `warning` severity, which is blocking in `vifstab`: read-only verification exits non-zero, and `vifstab edit` prompts `(e)dit again, (c)ontinue and save anyway, (q)uit without saving`.
 
 

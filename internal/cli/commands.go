@@ -176,7 +176,7 @@ func Format(file string, inPlace bool, backupDir, metadataPolicy string, seen ma
 	} else {
 		f, err := textinput.Open(file)
 		if err != nil {
-			return fmt.Errorf("failed to open file %s: %w", file, err)
+			return fmt.Errorf("open fstab %q for formatting: %w", file, err)
 		}
 		defer func() { _ = f.Close() }()
 		input = f
@@ -236,7 +236,10 @@ func Manpage(output string, operands ...string) error {
 	if err := noOperands("vifstab manpage", operands); err != nil {
 		return err
 	}
-	return os.WriteFile(output, md2man.Render(vifstab.ManpageMarkdown), 0644)
+	if err := os.WriteFile(output, md2man.Render(vifstab.ManpageMarkdown), 0644); err != nil {
+		return fmt.Errorf("write manpage %q: %w", output, err)
+	}
+	return nil
 }
 
 func applicationError(err error) error {

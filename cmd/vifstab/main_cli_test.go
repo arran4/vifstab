@@ -64,7 +64,7 @@ func TestReplayCommand(t *testing.T) {
 		args              []string
 		input, diagnostic string
 	}{
-		{[]string{"verify", "--snapshot", "/nonexistent-vifstab-snapshot"}, "", "failed to open txtar file"},
+		{[]string{"verify", "--snapshot", "/nonexistent-vifstab-snapshot"}, "", `open snapshot "/nonexistent-vifstab-snapshot" for verification`},
 		{[]string{"verify", "--snapshot", "-"}, "NOT A TXTAR", "missing fstab data"},
 		{[]string{"verify", "--snapshot", "-"}, strings.Repeat("a", txtar.MaxArchiveSize+1), "exceeds limit"},
 	} {
