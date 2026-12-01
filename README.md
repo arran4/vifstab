@@ -1,56 +1,59 @@
 # vifstab
 
-Check your Linux `/etc/fstab` before a configuration mistake becomes a mount or
-boot problem. **vifstab** is an fstab verifier, linter and visudo-inspired editor
-with versioned backups.
+Linux fstab verification, with an experimental visudo-inspired editing workflow.
 
-It checks entries, mount options, device references and filesystem compatibility.
-For example, it can identify an invalid mount option before you try to use it.
+**Pre-release:** start with read-only verification or disposable fixture files.
+Do not rely on the current RCS history to recover an original system file.
 
-**Experimental:** Linux only. Validation cannot guarantee a successful boot.
-Keep independent backups and review changes before writing a system configuration.
+## Getting started
 
-## Get started
-
-Download a matching Linux build from [GitHub Releases](https://github.com/arran4/vifstab/releases),
-or build with a patched Go toolchain (module minimum Go 1.25):
+Build with Go 1.25 or a compatible newer toolchain:
 
 ```sh
 go build -o vifstab ./cmd/vifstab
-./vifstab --help
-```
-
-Try read-only verification on a disposable example:
-
-```sh
-printf '# example only\n' > example.fstab
+./vifstab
+./vifstab verify --file ./example.fstab
 ./vifstab verify --static --file ./example.fstab
 ```
 
-Run `./vifstab` to verify the local fstab without editing. Use `./vifstab edit`
-only when you intend to edit; vifstab does not acquire privileges. Older releases
-may have different syntax: use the help and documentation for your installed version.
+Bare invocation verifies `/etc/fstab` without changing it. No elevation is
+performed automatically. Live observations reflect the current host; static
+verification does not query host devices, accounts or supported filesystems.
 
 ## What you can do
 
-- Verify fstab with live metadata or run host-independent static checks.
-- Edit explicitly with validation, metadata-preservation policy and RCS history.
-- Format entries without writing by default.
-- Capture and replay reviewed TXTAR support cases offline.
-- Inspect partition metadata and experimental UEFI correlations.
+| Command | Purpose |
+| --- | --- |
+| `verify` | Validate configuration and report findings without writing |
+| `verify --capture case.txtar` | Save a private support snapshot; review it before sharing |
+| `verify --snapshot case.txtar` | Reproduce recorded observations offline |
+| `format` | Print aligned text; `--in-place` explicitly enables writing |
+| `edit` | Open a temporary copy in your editor, validate and save |
+| `diagram DEVICE` | Display partition information |
+| `uefi DEVICE MOUNTPOINT` | Experimental firmware correlation |
+| `manpage`, `version`, `help` | Reference and version information |
+
+Warnings, security findings and errors block verification (exit 1); information
+is nonblocking. Unknown observations do not establish absence or safety.
+Validation cannot guarantee bootability or runtime mount behaviour.
 
 ## Documentation
 
-- [Installation](INSTALL.md) and [user guide](docs/USER-GUIDE.md)
-- [Command reference](cmd/vifstab/manpage.md)
-- [Validation and mount options](docs/VALIDATION.md)
-- [Save safety and recovery](docs/SAVE-SAFETY.md)
-- [Support case privacy](docs/CAPTURE-PRIVACY.md)
-- [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md)
+[Online user guide](https://arran4.github.io/vifstab/) (once Pages is deployed).
 
-The [documentation website](https://arran4.github.io/vifstab/) is intended to
-track the default branch once GitHub Pages has been enabled and deployed.
+- [Usage and safety](docs/USER-GUIDE.md)
+- [Save behaviour](docs/SAVE-SAFETY.md)
+- [Capture privacy](docs/CAPTURE-PRIVACY.md)
+- [Mount options](docs/MOUNT-OPTIONS.md), [extensions](docs/EXTENSION-OPTIONS.md)
+  and [systemd options](docs/SYSTEMD-OPTIONS.md)
+- [Account observations](docs/ACCOUNT-OBSERVATIONS.md)
+- [Text inputs](docs/TEXT-INPUTS.md)
+- [Partition diagrams](docs/DIAGRAM-SOURCES.md)
+- [Manual](cmd/vifstab/manpage.md)
 
-## Licence
+Linux is the immediate target. BSD and other fstab dialects are future work.
+For bugs, examples of missing validation or suggestions, use
+[GitHub issues](https://github.com/arran4/vifstab/issues). Review/redact support
+captures before uploading them.
 
-[BSD 3-Clause](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).
+[BSD 3-Clause license](LICENSE).

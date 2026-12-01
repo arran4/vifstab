@@ -1,3 +1,4 @@
+contentDir = "../docs"
 baseURL = "https://arran4.github.io/vifstab/"
 languageCode = "en"
 title = "vifstab"

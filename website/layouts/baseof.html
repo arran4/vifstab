@@ -13,11 +13,12 @@
 <header><div class="bar"><a class="brand" href="{{ "" | relURL }}">vifstab</a><span class="tag">Linux filesystem configuration</span><nav aria-label="Project links"><a href="https://github.com/arran4/vifstab">GitHub</a><a href="https://github.com/arran4/vifstab/releases">Releases</a></nav></div></header>
 <div class="shell">
 <aside><nav aria-label="Documentation">
-{{ range site.Data.navigation }}
-<a href="{{ .path | relURL }}">{{ .title }}</a>
+<a href="{{ site.Home.RelPermalink }}">Home</a>
+{{ range site.RegularPages.ByTitle }}
+<a href="{{ .RelPermalink }}">{{ .Title }}</a>
 {{ end }}
 </nav></aside>
 <main id="content">{{ block "main" . }}{{ end }}</main>
 </div>
-<footer>Experimental Linux utility · <a href="https://github.com/arran4/vifstab/blob/main/LICENSE">BSD 3-Clause</a> · <a href="{{ "security/" | relURL }}">Security</a></footer>
+<footer>Experimental Linux utility · <a href="https://github.com/arran4/vifstab/blob/main/LICENSE">BSD 3-Clause</a> · <a href="https://github.com/arran4/vifstab/blob/main/SECURITY.md">Security</a></footer>
 </body></html>
