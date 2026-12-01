@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/arran4/vifstab/internal/editor"
 	"github.com/arran4/vifstab/internal/rules"
@@ -47,13 +48,17 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 		return fmt.Errorf("open fstab %q for verification: %w", file, err)
 	}
 	defer closeInput()
+	target := file
+	if file == "-" {
+		target = ""
+	}
 	if capture != "" {
 		if unredacted {
 			fmt.Fprintln(os.Stderr, "Warning: unredacted capture includes sensitive identifiers, paths and credentials. Review before sharing.")
 		} else {
 			fmt.Fprintln(os.Stderr, "Capture redacts private values; review before sharing. Redaction can change validation findings.")
 		}
-		result, err := txtar.CaptureReader(context.Background(), api, input, unredacted)
+		result, err := txtar.CaptureReaderTarget(context.Background(), api, input, target, unredacted)
 		if err != nil {
 			return fmt.Errorf("capture failed: %w", err)
 		}
@@ -64,10 +69,6 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 			return fmt.Errorf("capture saved; verification failed: %w", result.ValidationError)
 		}
 		return Report(report, result.Issues)
-	}
-	target := file
-	if file == "-" {
-		target = ""
 	}
 	issues, err := editor.VerifyAndLintReaderTarget(input, api, target)
 	if err != nil {
@@ -113,7 +114,18 @@ func verifySnapshot(path string) error {
 	if _, err := fmt.Fprintln(os.Stdout, "Snapshot verification: missing observations remain unknown; only recorded host data is used."); err != nil {
 		return err
 	}
-	issues, err := editor.VerifyAndLintReaderTarget(bytes.NewReader(snapshot.Fstab), api, "/etc/fstab")
+	target := ""
+	if snapshot.Observations != nil && snapshot.Observations.TargetPath != "" {
+		target = snapshot.Observations.TargetPath
+	} else {
+		for k := range snapshot.Cache {
+			if strings.HasPrefix(k, "fstab_") {
+				target = "/etc/fstab"
+				break
+			}
+		}
+	}
+	issues, err := editor.VerifyAndLintReaderTarget(bytes.NewReader(snapshot.Fstab), api, target)
 	if err != nil {
 		return err
 	}

@@ -716,6 +716,7 @@ func (a ActualFS) GetHostKernelVersion() string {
 type CacheFS struct {
 	Cache         *Cache
 	FS            fs.FS
+	FileInfo      map[string]FileInfoResult
 	OfflineReplay bool
 }
 
@@ -797,6 +798,11 @@ func (c *CacheFS) CheckFileExists(path string) FileExistsResult {
 }
 
 func (c *CacheFS) GetFileInfo(path string) (FileInfoResult, error) {
+	if c.FileInfo != nil {
+		if info, ok := c.FileInfo[path]; ok {
+			return info, nil
+		}
+	}
 	if c.Cache != nil {
 		if v, ok := c.Cache.Get(CacheKey("fstab_state")); ok {
 			if s, ok := v.(string); ok && strings.ToLower(s) == "unknown" {
@@ -857,6 +863,9 @@ func (c *CacheFS) GetFileInfo(path string) (FileInfoResult, error) {
 		if found {
 			return res, nil
 		}
+	}
+	if c.OfflineReplay {
+		return FileInfoResult{State: Unknown}, nil
 	}
 	if c.FS != nil {
 		p := path

@@ -191,9 +191,19 @@ func TestKernelDependentFindingRoundTrip(t *testing.T) {
 }
 func TestInventoryRoundTripAndDeterminism(t *testing.T) {
 	text := "UUID=PRIVATE_UUID /boot/efi ext4 defaults 0 2\n"
+	p := filepath.Join(t.TempDir(), "fstab")
+	if err := os.WriteFile(p, []byte(text), 0600); err != nil {
+		t.Fatal(err)
+	}
 	for _, raw := range []bool{true, false} {
-		a := captureText(t, fixtureAPI(), text, raw)
-		b := captureText(t, fixtureAPI(), text, raw)
+		a, err := CaptureSystem(context.Background(), fixtureAPI(), p, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := CaptureSystem(context.Background(), fixtureAPI(), p, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if !bytes.Equal(a, b) {
 			t.Fatal("capture serialization is nondeterministic")
 		}
@@ -515,3 +525,149 @@ func TestCaptureReaderRetainsFailedVerification(t *testing.T) {
 		}
 	}
 }
+
+type namedStringReader struct {
+	*strings.Reader
+	name string
+}
+
+func (n namedStringReader) Name() string { return n.name }
+
+type fileInfoAPI struct {
+	*rules.CacheFS
+	info map[string]rules.FileInfoResult
+}
+
+func (a fileInfoAPI) GetFileInfo(path string) (rules.FileInfoResult, error) {
+	if fi, ok := a.info[path]; ok {
+		return fi, nil
+	}
+	return rules.FileInfoResult{State: rules.DoesNotExist}, nil
+}
+
+func TestCaptureReplayTargetMetadataAndIsolation(t *testing.T) {
+	uid, gid := 1000, 1000
+	t.Run("named system fstab symlink redacted replay parity", func(t *testing.T) {
+		api := fileInfoAPI{
+			CacheFS: fixtureAPI(),
+			info: map[string]rules.FileInfoResult{
+				"/etc/fstab": {
+					State:               rules.Exists,
+					Mode:                0666,
+					UID:                 &uid,
+					GID:                 &gid,
+					IsSymlink:           true,
+					ResolvedPath:        "/srv/private-config/fstab.real",
+					SystemFstabResolved: "/srv/private-config/fstab.real",
+				},
+			},
+		}
+		res, err := CaptureReaderTarget(context.Background(), api, strings.NewReader(""), "/etc/fstab", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.ValidationError != nil {
+			t.Fatal(res.ValidationError)
+		}
+		if strings.Contains(string(res.Archive), "private-config") {
+			t.Fatalf("symlink resolved path leaked in redacted capture:\n%s", res.Archive)
+		}
+		s, err := ParseTXTAR(res.Archive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Observations == nil || s.Observations.TargetPath != "/etc/fstab" {
+			t.Fatalf("expected /etc/fstab TargetPath, got %#v", s.Observations)
+		}
+		replayAPI, err := ReplaySnapshot(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		replayIssues, err := editor.VerifyAndLintReaderTarget(bytes.NewReader(s.Fstab), replayAPI, s.Observations.TargetPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(replayIssues) != len(res.Issues) || len(replayIssues) == 0 {
+			t.Fatalf("capture vs replay issue mismatch: capture=%#v replay=%#v", res.Issues, replayIssues)
+		}
+	})
+
+	t.Run("alternate file does not trigger system fstab checks", func(t *testing.T) {
+		rootUID, rootGID := 0, 0
+		api := fileInfoAPI{
+			CacheFS: fixtureAPI(),
+			info: map[string]rules.FileInfoResult{
+				"/srv/custom/fstab": {State: rules.Exists, Mode: 0644, UID: &userUIDPlaceholder, GID: &rootGID},
+			},
+		}
+		_ = rootUID
+		res, err := CaptureReaderTarget(context.Background(), api, strings.NewReader(""), "/srv/custom/fstab", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(res.Archive), "/srv/custom/fstab") {
+			t.Fatalf("alternate path leaked in redacted capture:\n%s", res.Archive)
+		}
+		if len(res.Issues) != 0 {
+			t.Fatalf("unexpected system warnings on alternate file: %#v", res.Issues)
+		}
+	})
+
+	t.Run("anonymous named reader never infers host target", func(t *testing.T) {
+		api := fileInfoAPI{
+			CacheFS: fixtureAPI(),
+			info: map[string]rules.FileInfoResult{
+				"/etc/fstab": {State: rules.Exists, Mode: 0666, UID: &uid, GID: &gid},
+			},
+		}
+		res, err := CaptureReader(context.Background(), api, namedStringReader{Reader: strings.NewReader(""), name: "/etc/fstab"}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Issues) != 0 {
+			t.Fatalf("anonymous CaptureReader emitted host target issues: %#v", res.Issues)
+		}
+		s, err := ParseTXTAR(res.Archive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Observations != nil && s.Observations.TargetPath != "" {
+			t.Fatalf("anonymous CaptureReader recorded target_path=%q", s.Observations.TargetPath)
+		}
+	})
+
+	t.Run("legacy snapshot without file_info returns unknown", func(t *testing.T) {
+		raw := "-- input/etc/fstab --\n-- manifest.json --\n{\"version\":\"1.0\",\"type\":\"system\",\"redacted\":false}\n-- provider/observations.json --\n{}\n"
+		s, err := ParseTXTAR([]byte(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		replayAPI, err := ReplaySnapshot(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fip, ok := replayAPI.(rules.FileInfoProvider)
+		if !ok {
+			t.Fatal("replayAPI does not implement FileInfoProvider")
+		}
+		fi, err := fip.GetFileInfo("/etc/fstab")
+		if err != nil || fi.State != rules.Unknown {
+			t.Fatalf("expected Unknown without host fallback, got %#v err=%v", fi, err)
+		}
+	})
+
+	t.Run("malformed file_info rejected", func(t *testing.T) {
+		for _, obs := range []string{
+			`{"file_info":{"/etc/fstab":null}}`,
+			`{"file_info":{"/etc/fstab":{"state":99}}}`,
+			`{"file_info":{"/etc/fstab":{"state":0,"uid":-1}}}`,
+		} {
+			raw := "-- input/etc/fstab --\n-- provider/observations.json --\n" + obs + "\n"
+			if _, err := ParseTXTAR([]byte(raw)); err == nil {
+				t.Fatalf("malformed file_info accepted: %s", obs)
+			}
+		}
+	})
+}
+
+var userUIDPlaceholder = 1000

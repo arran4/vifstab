@@ -12,4 +12,4 @@ bad
 -- stderr.json --
 "Capture redacts private values; review before sharing. Redaction can change validation findings.\n"
 -- capture.json --
-"-- input/etc/fstab --\nsanitized-malformed-line\n-- manifest.json --\n{\"version\":\"1.0\",\"type\":\"system\",\"redacted\":true}\n-- provider/inventory.json --\n{\"Devices\":[],\"Diagnostics\":[],\"Available\":false}\n-- provider/observations.json --\n{\"filesystems\":null,\"filesystem_error\":\"capture filesystem support unavailable (details redacted)\",\"inventory_error\":\"capture inventory unavailable (details redacted)\"}\n"
+"-- input/etc/fstab --\nsanitized-malformed-line\n-- manifest.json --\n{\"version\":\"1.0\",\"type\":\"system\",\"redacted\":true}\n-- provider/inventory.json --\n{\"Devices\":[],\"Diagnostics\":[],\"Available\":false}\n-- provider/observations.json --\n{\"target_path\":\"sanitized-path-1\",\"file_info\":{\"sanitized-path-1\":{\"state\":3}},\"filesystems\":null,\"filesystem_error\":\"capture filesystem support unavailable (details redacted)\",\"inventory_error\":\"capture inventory unavailable (details redacted)\"}\n"
