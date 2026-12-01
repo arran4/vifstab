@@ -3,6 +3,7 @@ package options
 import (
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -28,7 +29,7 @@ func (s SizeOption) ValidateOption(ctx context.Context, api rules.API, entry *ru
 	valUpper := strings.ToUpper(val)
 	if s.AllowPercentage && strings.HasSuffix(valUpper, "%") {
 		numStr := strings.TrimSuffix(valUpper, "%")
-		if num, err := strconv.Atoi(numStr); err != nil || num < 0 || num > 100 {
+		if num, err := strconv.ParseInt(numStr, 10, 64); err != nil || num < 0 || num > 100 {
 			return []rules.ValidationIssue{
 				{
 					Message: fmt.Sprintf("Invalid percentage value '%s' for %s mount option '%s' on line %d", val, fsName, key, entry.LineNum),
@@ -41,12 +42,22 @@ func (s SizeOption) ValidateOption(ctx context.Context, api rules.API, entry *ru
 	}
 
 	numStr := valUpper
-	lastChar := valUpper[len(valUpper)-1]
-	if lastChar == 'K' || lastChar == 'M' || lastChar == 'G' || lastChar == 'T' || lastChar == 'P' {
-		numStr = valUpper[:len(valUpper)-1]
+	var mult uint64 = 1
+	switch valUpper[len(valUpper)-1] {
+	case 'K':
+		numStr, mult = valUpper[:len(valUpper)-1], 1024
+	case 'M':
+		numStr, mult = valUpper[:len(valUpper)-1], 1024*1024
+	case 'G':
+		numStr, mult = valUpper[:len(valUpper)-1], 1024*1024*1024
+	case 'T':
+		numStr, mult = valUpper[:len(valUpper)-1], 1024*1024*1024*1024
+	case 'P':
+		numStr, mult = valUpper[:len(valUpper)-1], 1024*1024*1024*1024*1024
 	}
 
-	if num, err := strconv.ParseInt(numStr, 10, 64); err != nil || num < 0 {
+	num, err := strconv.ParseUint(numStr, 10, 64)
+	if err != nil || num > math.MaxUint64/mult {
 		return []rules.ValidationIssue{
 			{
 				Message: fmt.Sprintf("Invalid value format '%s' for %s on line %d", val, key, entry.LineNum),

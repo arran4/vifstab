@@ -118,7 +118,7 @@ var ext4Options = options.MergeOptions(options.CommonOptions(), map[string]optio
 				},
 			}
 		}
-		num, err := strconv.Atoi(val)
+		num, err := strconv.ParseInt(val, 10, 64)
 		if err != nil {
 			return []rules.ValidationIssue{
 				{
@@ -128,7 +128,7 @@ var ext4Options = options.MergeOptions(options.CommonOptions(), map[string]optio
 				},
 			}
 		}
-		if num == 0 || (num&(num-1)) != 0 {
+		if num <= 0 || (num&(num-1)) != 0 {
 			return []rules.ValidationIssue{
 				{
 					Message: fmt.Sprintf("Invalid value '%d' for ext4 mount option 'inode_readahead_blks' on line %d, must be a power of 2", num, entry.LineNum),
@@ -154,7 +154,7 @@ var ext4Options = options.MergeOptions(options.CommonOptions(), map[string]optio
 				},
 			}
 		}
-		num, err := strconv.Atoi(val)
+		num, err := strconv.ParseInt(val, 10, 64)
 		if err != nil {
 			return []rules.ValidationIssue{
 				{

@@ -38,7 +38,7 @@ func (r *FuseRule) Validate(ctx context.Context, api rules.API, entry *rules.Fst
 	fsOpts := options.MergeOptions(options.CommonOptions(), map[string]options.OptionValidator{
 		"default_permissions": options.NoValueOption{},
 		"allow_other":         options.NoValueOption{},
-		"rootmode":            options.UmaskOption{},
+		"rootmode":            options.OctalOption{},
 		"blkdev":              options.NoValueOption{},
 		"blksize":             options.IntOption{},
 		"max_read":            options.SizeOption{},

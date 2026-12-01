@@ -101,7 +101,7 @@ func (r *BTRFSRule) Validate(ctx context.Context, api rules.API, entry *rules.Fs
 				})
 			}
 			if key == "commit" && val != "" {
-				if v, err := strconv.Atoi(val); err != nil {
+				if v, err := strconv.ParseInt(val, 10, 64); err != nil || v < 0 {
 					issues = append(issues, rules.ValidationIssue{
 						Message: fmt.Sprintf("Invalid value '%s' for commit on line %d, must be an integer", val, entry.LineNum),
 						Line:    entry.RawLine,
@@ -187,9 +187,29 @@ func (r *BTRFSRule) Validate(ctx context.Context, api rules.API, entry *rules.Fs
 					})
 				}
 			}
-		case "thread_pool", "subvolid", "metadata_ratio":
+		case "subvolid":
 			if val != "" {
-				if _, err := strconv.Atoi(val); err != nil {
+				if _, err := strconv.ParseUint(val, 10, 64); err != nil {
+					issues = append(issues, rules.ValidationIssue{
+						Message: fmt.Sprintf("Invalid value '%s' for %s on line %d, must be an integer", val, key, entry.LineNum),
+						Line:    entry.RawLine,
+						Level:   rules.IssueLevelError,
+					})
+				}
+			}
+		case "thread_pool":
+			if val != "" {
+				if v, err := strconv.ParseInt(val, 10, 64); err != nil || v <= 0 {
+					issues = append(issues, rules.ValidationIssue{
+						Message: fmt.Sprintf("Invalid value '%s' for %s on line %d, must be an integer", val, key, entry.LineNum),
+						Line:    entry.RawLine,
+						Level:   rules.IssueLevelError,
+					})
+				}
+			}
+		case "metadata_ratio":
+			if val != "" {
+				if _, err := strconv.ParseUint(val, 10, 64); err != nil {
 					issues = append(issues, rules.ValidationIssue{
 						Message: fmt.Sprintf("Invalid value '%s' for %s on line %d, must be an integer", val, key, entry.LineNum),
 						Line:    entry.RawLine,
@@ -284,7 +304,7 @@ func (r *BTRFSRule) Validate(ctx context.Context, api rules.API, entry *rules.Fs
 							Level:   rules.IssueLevelWarning,
 						})
 					}
-					level, err := strconv.Atoi(levelStr)
+					level, err := strconv.ParseInt(levelStr, 10, 64)
 					if err != nil {
 						issues = append(issues, rules.ValidationIssue{
 							Message: fmt.Sprintf("Invalid level '%s' for zstd compress on line %d, must be an integer", levelStr, entry.LineNum),
@@ -311,7 +331,7 @@ func (r *BTRFSRule) Validate(ctx context.Context, api rules.API, entry *rules.Fs
 			}
 			if algo == "zlib" {
 				if levelStr != "" {
-					level, err := strconv.Atoi(levelStr)
+					level, err := strconv.ParseInt(levelStr, 10, 64)
 					if err != nil {
 						issues = append(issues, rules.ValidationIssue{
 							Message: fmt.Sprintf("Invalid level '%s' for zlib compress on line %d, must be an integer", levelStr, entry.LineNum),

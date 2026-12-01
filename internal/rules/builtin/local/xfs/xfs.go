@@ -146,7 +146,7 @@ func (r *XfsRule) Validate(ctx context.Context, api rules.API, entry *rules.Fsta
 					Level:   rules.IssueLevelError,
 				})
 			} else {
-				if num, err := strconv.Atoi(val); err == nil {
+				if num, err := strconv.ParseInt(val, 10, 64); err == nil {
 					if num < 2 || num > 8 {
 						issues = append(issues, rules.ValidationIssue{
 							Message: fmt.Sprintf("Invalid value '%s' for logbufs on line %d, must be between 2 and 8 inclusive", val, entry.LineNum),
@@ -176,7 +176,7 @@ func (r *XfsRule) Validate(ctx context.Context, api rules.API, entry *rules.Fsta
 					if lastChar == 'k' || lastChar == 'K' || lastChar == 'm' || lastChar == 'M' || lastChar == 'g' || lastChar == 'G' {
 						numStr = val[:len(val)-1]
 					}
-					if num, err := strconv.Atoi(numStr); err != nil || num < 0 {
+					if _, err := strconv.ParseUint(numStr, 10, 64); err != nil {
 						issues = append(issues, rules.ValidationIssue{
 							Message: fmt.Sprintf("Invalid value format '%s' for %s on line %d", val, key, entry.LineNum),
 							Line:    entry.RawLine,
@@ -184,7 +184,7 @@ func (r *XfsRule) Validate(ctx context.Context, api rules.API, entry *rules.Fsta
 						})
 					}
 				} else {
-					if num, err := strconv.Atoi(val); err != nil {
+					if num, err := strconv.ParseInt(val, 10, 64); err != nil {
 						issues = append(issues, rules.ValidationIssue{
 							Message: fmt.Sprintf("Invalid value '%s' for %s on line %d, must be an integer", val, key, entry.LineNum),
 							Line:    entry.RawLine,
@@ -199,9 +199,9 @@ func (r *XfsRule) Validate(ctx context.Context, api rules.API, entry *rules.Fsta
 					} else {
 						switch key {
 						case "sunit":
-							sunit = num
+							sunit = int(num)
 						case "swidth":
-							swidth = num
+							swidth = int(num)
 						}
 					}
 				}

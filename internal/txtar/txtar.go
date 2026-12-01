@@ -234,7 +234,7 @@ func ParseTXTAR(data []byte) (*Snapshot, error) {
 			}
 			for _, states := range []map[string]rules.ExistState{o.Users, o.Groups} {
 				for key := range states {
-					if n, err := strconv.Atoi(key); err != nil || n < 0 || strconv.Itoa(n) != key {
+					if n, err := strconv.ParseInt(key, 10, 64); err != nil || !rules.ValidLinuxAccountID(n) || strconv.FormatInt(n, 10) != key {
 						return nil, fmt.Errorf("invalid account ID %q", key)
 					}
 				}

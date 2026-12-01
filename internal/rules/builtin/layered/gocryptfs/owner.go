@@ -45,6 +45,12 @@ func (f ForceOwnerOption) ValidateOption(ctx context.Context, api rules.API, ent
 			Line:    entry.RawLine,
 			Level:   rules.IssueLevelError,
 		})
+	} else if !rules.ValidLinuxAccountID(uidNum) {
+		issues = append(issues, rules.ValidationIssue{
+			Message: fmt.Sprintf("Invalid uid value '%s' in %s mount option '%s' on line %d, must be between 0 and %d", uidStr, fsName, key, entry.LineNum, rules.MaxLinuxAccountID),
+			Line:    entry.RawLine,
+			Level:   rules.IssueLevelError,
+		})
 	} else if api.CheckUserExists(int(uidNum)) == rules.DoesNotExist {
 		issues = append(issues, rules.ValidationIssue{
 			Message: fmt.Sprintf("User with uid %d does not exist", uidNum),
@@ -57,6 +63,12 @@ func (f ForceOwnerOption) ValidateOption(ctx context.Context, api rules.API, ent
 	if err != nil {
 		issues = append(issues, rules.ValidationIssue{
 			Message: fmt.Sprintf("Invalid gid value '%s' in %s mount option '%s' on line %d, must be an integer", gidStr, fsName, key, entry.LineNum),
+			Line:    entry.RawLine,
+			Level:   rules.IssueLevelError,
+		})
+	} else if !rules.ValidLinuxAccountID(gidNum) {
+		issues = append(issues, rules.ValidationIssue{
+			Message: fmt.Sprintf("Invalid gid value '%s' in %s mount option '%s' on line %d, must be between 0 and %d", gidStr, fsName, key, entry.LineNum, rules.MaxLinuxAccountID),
 			Line:    entry.RawLine,
 			Level:   rules.IssueLevelError,
 		})

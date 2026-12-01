@@ -58,6 +58,15 @@ var udfOptions = options.MergeOptions(options.CommonOptions(), map[string]option
 				},
 			}
 		}
+		if !rules.ValidLinuxAccountID(num) {
+			return []rules.ValidationIssue{
+				{
+					Message: fmt.Sprintf("Invalid value '%s' for udf mount option '%s' on line %d, must be between 0 and %d", val, key, entry.LineNum, rules.MaxLinuxAccountID),
+					Line:    entry.RawLine,
+					Level:   rules.IssueLevelError,
+				},
+			}
+		}
 		if api.CheckUserExists(int(num)) == rules.DoesNotExist {
 			return []rules.ValidationIssue{
 				{
@@ -81,6 +90,15 @@ var udfOptions = options.MergeOptions(options.CommonOptions(), map[string]option
 			return []rules.ValidationIssue{
 				{
 					Message: fmt.Sprintf("Invalid value '%s' for udf mount option '%s' on line %d, must be an integer or 'forget'", val, key, entry.LineNum),
+					Line:    entry.RawLine,
+					Level:   rules.IssueLevelError,
+				},
+			}
+		}
+		if !rules.ValidLinuxAccountID(num) {
+			return []rules.ValidationIssue{
+				{
+					Message: fmt.Sprintf("Invalid value '%s' for udf mount option '%s' on line %d, must be between 0 and %d", val, key, entry.LineNum, rules.MaxLinuxAccountID),
 					Line:    entry.RawLine,
 					Level:   rules.IssueLevelError,
 				},

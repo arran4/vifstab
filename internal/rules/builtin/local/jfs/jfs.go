@@ -89,9 +89,9 @@ func (r *JfsRule) Validate(ctx context.Context, api rules.API, entry *rules.Fsta
 				})
 			}
 			if val != "" {
-				if _, err := strconv.Atoi(val); err != nil {
+				if _, err := strconv.ParseUint(val, 10, 64); err != nil {
 					issues = append(issues, rules.ValidationIssue{
-						Message: fmt.Sprintf("Invalid value '%s' for resize on line %d, must be an integer", val, entry.LineNum),
+						Message: fmt.Sprintf("Invalid value '%s' for resize on line %d, must be a non-negative integer", val, entry.LineNum),
 						Line:    entry.RawLine,
 						Level:   rules.IssueLevelError,
 					})

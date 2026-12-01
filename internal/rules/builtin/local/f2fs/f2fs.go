@@ -164,7 +164,7 @@ func (r *F2fsRule) Validate(ctx context.Context, api rules.API, entry *rules.Fst
 						Level:   rules.IssueLevelError,
 					})
 				} else if len(algoParts) > 1 {
-					level, err := strconv.Atoi(algoParts[1])
+					level, err := strconv.ParseInt(algoParts[1], 10, 64)
 					if err != nil {
 						issues = append(issues, rules.ValidationIssue{
 							Message: fmt.Sprintf("Invalid level '%s' for compress_algorithm on line %d, must be an integer", algoParts[1], entry.LineNum),

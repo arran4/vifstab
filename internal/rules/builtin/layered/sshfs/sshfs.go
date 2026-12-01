@@ -39,7 +39,7 @@ func (r *SshfsRule) Validate(ctx context.Context, api rules.API, entry *rules.Fs
 	fuseOptions := map[string]options.OptionValidator{
 		"default_permissions": options.NoValueOption{},
 		"allow_other":         options.NoValueOption{},
-		"rootmode":            options.UmaskOption{},
+		"rootmode":            options.OctalOption{},
 		"blkdev":              options.NoValueOption{},
 		"blksize":             options.IntOption{},
 		"max_read":            options.SizeOption{},

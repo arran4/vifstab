@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -105,17 +106,40 @@ func CachedSupportedFilesystems(ctx context.Context, api API) (map[string]bool, 
 	return SupportedFilesystems(api)
 }
 
+func readLineStreaming(br *bufio.Reader) (string, error) {
+	var b strings.Builder
+	for {
+		frag, isPrefix, err := br.ReadLine()
+		if len(frag) > 0 {
+			b.Write(frag)
+		}
+		if !isPrefix {
+			return b.String(), err
+		}
+		if err != nil {
+			return b.String(), err
+		}
+	}
+}
+
 func parseFilesystems(f fs.File) (map[string]bool, error) {
 	defer func() { _ = f.Close() }()
 	m := make(map[string]bool)
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		fields := strings.Fields(scanner.Text())
+	br := bufio.NewReader(f)
+	for {
+		line, err := readLineStreaming(br)
+		if err != nil && err != io.EOF {
+			return nil, err
+		}
+		fields := strings.Fields(line)
 		if len(fields) > 0 {
 			m[fields[len(fields)-1]] = true
 		}
+		if err == io.EOF {
+			break
+		}
 	}
-	return m, scanner.Err()
+	return m, nil
 }
 
 func (a ActualFS) GetSupportedFilesystems() (map[string]bool, error) {
@@ -654,25 +678,31 @@ func (c *CacheFS) GetFileInfo(path string) (FileInfoResult, error) {
 		if v, ok := c.Cache.Get(CacheKey("fstab_uid")); ok {
 			switch val := v.(type) {
 			case string:
-				if u, err := strconv.Atoi(val); err == nil {
+				if u64, err := strconv.ParseInt(val, 10, 64); err == nil && ValidLinuxAccountID(u64) {
+					u := int(u64)
 					res.UID = &u
 					found = true
 				}
 			case int:
-				res.UID = &val
-				found = true
+				if ValidLinuxAccountID(int64(val)) {
+					res.UID = &val
+					found = true
+				}
 			}
 		}
 		if v, ok := c.Cache.Get(CacheKey("fstab_gid")); ok {
 			switch val := v.(type) {
 			case string:
-				if g, err := strconv.Atoi(val); err == nil {
+				if g64, err := strconv.ParseInt(val, 10, 64); err == nil && ValidLinuxAccountID(g64) {
+					g := int(g64)
 					res.GID = &g
 					found = true
 				}
 			case int:
-				res.GID = &val
-				found = true
+				if ValidLinuxAccountID(int64(val)) {
+					res.GID = &val
+					found = true
+				}
 			}
 		}
 		if v, ok := c.Cache.Get(CacheKey("fstab_write_acl")); ok {
