@@ -2,6 +2,7 @@ package editor
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -342,7 +343,10 @@ func saveAndVersion(cfg config.Config, content []byte, fsLayer FS, original *des
 	}
 	defer func() { _ = fsLayer.Remove(tmpDest.Name()) }()
 
-	if _, err := tmpDest.Write(content); err != nil {
+	if n, err := tmpDest.Write(content); err != nil || n != len(content) {
+		if err == nil {
+			err = io.ErrShortWrite
+		}
 		_ = tmpDest.Close()
 		res.Err = fmt.Errorf("failed to write to temporary destination file: %w", err)
 		return res
@@ -447,8 +451,37 @@ func commitEditSnapshot(cfg config.Config, content []byte, blockingValidationPas
 // passed blocking editor validation, then conservatively reports stale systemd
 // state. It never performs an automatic reload.
 func SaveWithoutValidation(cfg config.Config, content []byte, deps Dependencies) error {
+	return saveWithoutValidation(cfg, content, deps, nil)
+}
+
+// FormatInPlace derives output from the same source snapshot checked before
+// replacement. A conflict leaves the source untouched; retrying can regenerate
+// formatting without a recovery copy.
+func FormatInPlace(cfg config.Config, deps Dependencies, formatter func(io.Reader, io.Writer) error) error {
 	deps = deps.withDefaults()
-	res := SaveAndVersion(cfg, content, deps.FS)
+	original, content, err := snapshotDestination(cfg.FilePath, deps.FS)
+	if err != nil {
+		return fmt.Errorf("open fstab file %q for formatting: %w", cfg.FilePath, err)
+	}
+	if original.target.info == nil {
+		return fmt.Errorf("open fstab file %q for formatting: %w", cfg.FilePath, os.ErrNotExist)
+	}
+	var formatted bytes.Buffer
+	if err := formatter(bytes.NewReader(content), &formatted); err != nil {
+		return fmt.Errorf("format fstab file %q: %w", cfg.FilePath, err)
+	}
+	if err := saveWithoutValidation(cfg, formatted.Bytes(), deps, &original); err != nil {
+		return fmt.Errorf("save formatted fstab file %q: %w", cfg.FilePath, err)
+	}
+	return nil
+}
+
+func saveWithoutValidation(cfg config.Config, content []byte, deps Dependencies, original *destinationSnapshot) error {
+	deps = deps.withDefaults()
+	res := saveAndVersion(cfg, content, deps.FS, original)
+	for _, warning := range res.Warnings {
+		fmt.Fprintf(os.Stderr, "warning: %s\n", warning)
+	}
 
 	var sysErr error
 	if res.Saved {
