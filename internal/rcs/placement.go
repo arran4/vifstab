@@ -9,10 +9,11 @@ import (
 )
 
 // ArchiveLocation describes a placement candidate, not permission to create or
-// modify it. The save transaction must recheck selection under its lock.
+// modify it. Recheck selection before committing a save.
 type ArchiveLocation struct {
-	Path string
+	Path     string
 	Existing bool
+	Enabled  bool
 }
 
 type ArchiveLookup interface {
@@ -22,10 +23,12 @@ type ArchiveLookup interface {
 
 // SelectArchive discovers conventional archives for a resolved effective file
 // path. systemFile is supplied by the caller after identifying the system
-// fstab. systemDir is an injected policy decision, not a default set here.
+// fstab. systemDir is injected so tests never consult host state.
+// An ordinary file opts in through an existing archive, an RCS directory,
+// explicit enablement, or an explicit backup directory.
 // explicitDir takes precedence, but the caller must establish ownership if a
 // shared explicit directory could collide with an unrelated source.
-func SelectArchive(fs ArchiveLookup, source, explicitDir, systemDir string, systemFile bool) (ArchiveLocation, error) {
+func SelectArchive(fs ArchiveLookup, source, explicitDir, systemDir string, systemFile, enable bool) (ArchiveLocation, error) {
 	if fs == nil {
 		return ArchiveLocation{}, fmt.Errorf("archive lookup is unavailable")
 	}
@@ -79,7 +82,9 @@ func SelectArchive(fs ArchiveLookup, source, explicitDir, systemDir string, syst
 		return candidate(filepath.Join(dir, base))
 	}
 	if explicitDir != "" {
-		return external(explicitDir)
+		loc, err := external(explicitDir)
+		loc.Enabled = err == nil
+		return loc, err
 	}
 	a, err := candidate(adjacent)
 	if err != nil {
@@ -103,6 +108,7 @@ func SelectArchive(fs ArchiveLookup, source, explicitDir, systemDir string, syst
 	if b.Existing || !a.Existing && hasRCS {
 		local = b
 	}
+	local.Enabled = systemFile || enable || local.Existing || hasRCS
 	if !systemFile {
 		return local, nil
 	}
@@ -122,5 +128,6 @@ func SelectArchive(fs ArchiveLookup, source, explicitDir, systemDir string, syst
 		}
 		return local, nil
 	}
+	system.Enabled = true
 	return system, nil
 }

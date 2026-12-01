@@ -1,0 +1,9 @@
+{{- $dest := .Destination -}}
+{{- if and (not (findRE "^[a-zA-Z][a-zA-Z0-9+.-]*:" $dest)) (strings.HasSuffix $dest ".md") -}}
+  {{- with .Page.GetPage $dest -}}
+    {{- $dest = .RelPermalink -}}
+  {{- else -}}
+    {{- errorf "Unresolved documentation link %q in %s" $dest .Page.Path -}}
+  {{- end -}}
+{{- end -}}
+<a href="{{ $dest | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text | safeHTML }}</a>
