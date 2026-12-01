@@ -160,11 +160,23 @@ func GetFileInfo(api API, path string) (FileInfoResult, error) {
 }
 
 type FileInfoResult struct {
-	State       ExistState
-	Mode        fs.FileMode
-	UID         *int
-	GID         *int
-	HasWriteACL *bool
+	State               ExistState
+	Mode                fs.FileMode
+	UID                 *int
+	GID                 *int
+	HasWriteACL         *bool
+	ResolvedPath        string
+	IsSymlink           bool
+	ParentSymlink       bool
+	SystemFstabAlias    bool
+	SystemFstabResolved string
+	ResolutionState     ExistState
+}
+
+// LstatProvider is optionally implemented by OSProvider values that can inspect
+// symbolic links without following them.
+type LstatProvider interface {
+	Lstat(name string) (fs.FileInfo, error)
 }
 
 // OSProvider abstracts operating system operations to allow mocking
@@ -183,6 +195,7 @@ func (defaultOSProvider) Open(name string) (fs.File, error)          { return os
 func (defaultOSProvider) ReadFile(name string) ([]byte, error)       { return os.ReadFile(name) }
 func (defaultOSProvider) Readlink(name string) (string, error)       { return os.Readlink(name) }
 func (defaultOSProvider) Stat(name string) (fs.FileInfo, error)      { return os.Stat(name) }
+func (defaultOSProvider) Lstat(name string) (fs.FileInfo, error)     { return os.Lstat(name) }
 
 type ActualFS struct {
 	OS              OSProvider
@@ -221,25 +234,180 @@ func (a ActualFS) CheckFileExists(path string) FileExistsResult {
 	return Unknown
 }
 
+const systemFstabPath = "/etc/fstab"
+
+type pathResolution struct {
+	ResolvedPath  string
+	IsSymlink     bool
+	ParentSymlink bool
+	State         ExistState
+}
+
+func classifyOSError(err error) ExistState {
+	if os.IsNotExist(err) {
+		return DoesNotExist
+	}
+	if os.IsPermission(err) {
+		return PermissionDenied
+	}
+	return Unknown
+}
+
+func splitPathParts(p string) []string {
+	raw := strings.Split(filepath.ToSlash(p), "/")
+	parts := make([]string, 0, len(raw))
+	for _, s := range raw {
+		if s == "" || s == "." {
+			continue
+		}
+		parts = append(parts, s)
+	}
+	return parts
+}
+
+func resolvePathWithOS(provider OSProvider, rawPath string) pathResolution {
+	if rawPath == "" {
+		return pathResolution{State: Unknown}
+	}
+	lstatProvider, hasLstat := provider.(LstatProvider)
+	cur := ""
+	if strings.HasPrefix(rawPath, "/") {
+		cur = "/"
+	}
+	queue := splitPathParts(rawPath)
+	links := 0
+	var isSymlink, parentSymlink bool
+
+	for len(queue) > 0 {
+		comp := queue[0]
+		queue = queue[1:]
+		if comp == ".." {
+			if cur == "/" || cur == "" {
+				continue
+			}
+			cur = filepath.Dir(cur)
+			continue
+		}
+		var next string
+		if cur == "" {
+			next = comp
+		} else {
+			next = filepath.Join(cur, comp)
+		}
+
+		isLink := false
+		if hasLstat {
+			info, err := lstatProvider.Lstat(next)
+			if err != nil {
+				return pathResolution{
+					ResolvedPath:  next,
+					IsSymlink:     isSymlink,
+					ParentSymlink: parentSymlink,
+					State:         classifyOSError(err),
+				}
+			}
+			isLink = info.Mode()&fs.ModeSymlink != 0
+		} else if _, err := provider.Readlink(next); err == nil {
+			isLink = true
+		}
+
+		if isLink {
+			links++
+			if links > 40 {
+				return pathResolution{
+					IsSymlink:     isSymlink,
+					ParentSymlink: parentSymlink,
+					State:         Unknown,
+				}
+			}
+			target, err := provider.Readlink(next)
+			if err != nil {
+				return pathResolution{
+					ResolvedPath:  next,
+					IsSymlink:     isSymlink || len(queue) == 0,
+					ParentSymlink: parentSymlink || len(queue) > 0,
+					State:         classifyOSError(err),
+				}
+			}
+			if len(queue) == 0 {
+				isSymlink = true
+			} else {
+				parentSymlink = true
+			}
+			if filepath.IsAbs(target) {
+				cur = "/"
+			} else if cur == "" {
+				cur = "."
+			}
+			queue = append(splitPathParts(target), queue...)
+			continue
+		}
+		cur = next
+	}
+	if cur == "" {
+		cur = "."
+	}
+	return pathResolution{
+		ResolvedPath:  cur,
+		IsSymlink:     isSymlink,
+		ParentSymlink: parentSymlink,
+		State:         Exists,
+	}
+}
+
 func (a ActualFS) GetFileInfo(path string) (FileInfoResult, error) {
-	info, err := a.getOS().Stat(path)
+	provider := a.getOS()
+	lookupPath := path
+	if a.OS == nil && path != "" && !filepath.IsAbs(path) {
+		if abs, err := filepath.Abs(path); err == nil {
+			lookupPath = abs
+		}
+	}
+
+	resolved := resolvePathWithOS(provider, lookupPath)
+	statPath := lookupPath
+	if resolved.State == Exists && resolved.ResolvedPath != "" {
+		statPath = resolved.ResolvedPath
+	}
+
+	info, err := provider.Stat(statPath)
+	var res FileInfoResult
 	if err != nil {
-		if os.IsNotExist(err) {
-			return FileInfoResult{State: DoesNotExist}, nil
+		res = FileInfoResult{
+			State:           classifyOSError(err),
+			ResolvedPath:    resolved.ResolvedPath,
+			IsSymlink:       resolved.IsSymlink,
+			ParentSymlink:   resolved.ParentSymlink,
+			ResolutionState: resolved.State,
 		}
-		if os.IsPermission(err) {
-			return FileInfoResult{State: PermissionDenied}, nil
+	} else {
+		res = FileInfoResult{
+			State:           Exists,
+			Mode:            info.Mode(),
+			ResolvedPath:    resolved.ResolvedPath,
+			IsSymlink:       resolved.IsSymlink,
+			ParentSymlink:   resolved.ParentSymlink,
+			ResolutionState: resolved.State,
 		}
-		return FileInfoResult{State: Unknown}, nil
+		extractOSFileInfo(info, &res)
+		if a.OS == nil {
+			extractLinuxACL(statPath, &res)
+		}
 	}
-	res := FileInfoResult{
-		State: Exists,
-		Mode:  info.Mode(),
+
+	sysRes := resolvePathWithOS(provider, systemFstabPath)
+	if sysRes.ResolvedPath != "" && (sysRes.State == Exists || sysRes.IsSymlink || sysRes.ParentSymlink) {
+		res.SystemFstabResolved = sysRes.ResolvedPath
 	}
-	extractOSFileInfo(info, &res)
-	if a.OS == nil {
-		extractLinuxACL(path, &res)
+
+	isLiteralSystem := filepath.IsAbs(lookupPath) && filepath.Clean(lookupPath) == systemFstabPath
+	if !isLiteralSystem && res.ResolvedPath != "" {
+		if res.ResolvedPath == systemFstabPath ||
+			(sysRes.State == Exists && sysRes.ResolvedPath != "" && res.ResolvedPath == sysRes.ResolvedPath) {
+			res.SystemFstabAlias = true
+		}
 	}
+
 	return res, nil
 }
 

@@ -53,3 +53,47 @@ func resolveTarget(name string, fs FS) (effectiveTarget, error) {
 	}
 	return effectiveTarget{path: resolved, info: info}, nil
 }
+
+func isSystemFstabForSave(name string, fs FS) bool {
+	if filepath.IsAbs(name) && filepath.Clean(name) == "/etc/fstab" {
+		return true
+	}
+	if fs == nil {
+		return false
+	}
+	resolved, err := fs.EvalSymlinks(name)
+	if err != nil {
+		return false
+	}
+	if resolved == "/etc/fstab" {
+		return true
+	}
+	sysResolved, err := fs.EvalSymlinks("/etc/fstab")
+	if err != nil {
+		return false
+	}
+	return resolved == sysResolved
+}
+
+func systemSymlinkWarning(name string, fs FS) string {
+	if fs == nil || name == "" {
+		return ""
+	}
+	resolved, err := fs.EvalSymlinks(name)
+	if err != nil {
+		return ""
+	}
+	isConfiguredSystem := filepath.IsAbs(name) && filepath.Clean(name) == "/etc/fstab"
+	if isConfiguredSystem && resolved != "/etc/fstab" {
+		return fmt.Sprintf("system fstab path %q resolves via symlink to %q; preserving symlink", name, resolved)
+	}
+	if !isConfiguredSystem {
+		if resolved == "/etc/fstab" {
+			return fmt.Sprintf("path %q resolves to system fstab %q; preserving symlink", name, "/etc/fstab")
+		}
+		if sysResolved, err := fs.EvalSymlinks("/etc/fstab"); err == nil && sysResolved != "/etc/fstab" && resolved == sysResolved {
+			return fmt.Sprintf("target %q is an alias of system fstab %q (resolved to %q)", name, "/etc/fstab", sysResolved)
+		}
+	}
+	return ""
+}

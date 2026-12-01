@@ -257,3 +257,25 @@ func TestSaveDetectsSymlinkRetargetingBeforeRename(t *testing.T) {
 		}
 	}
 }
+
+type aliasTestFS struct{ *mockFS }
+
+func (f *aliasTestFS) EvalSymlinks(name string) (string, error) {
+	if name == "/tmp/fstab-alias" {
+		return "/etc/fstab", nil
+	}
+	return f.mockFS.EvalSymlinks(name)
+}
+
+func TestSystemSymlinkAliasDetectionForSave(t *testing.T) {
+	fs := &aliasTestFS{mockFS: newCommitTestFS()}
+	if !isSystemFstabForSave("/tmp/fstab-alias", fs) {
+		t.Fatal("expected symlink alias to /etc/fstab to be recognized as system fstab")
+	}
+	if w := systemSymlinkWarning("/tmp/fstab-alias", fs); !strings.Contains(w, "/etc/fstab") {
+		t.Fatalf("expected symlink warning for alias, got %q", w)
+	}
+	if isSystemFstabForSave("/tmp/other", fs) {
+		t.Fatal("ordinary path misclassified as system fstab")
+	}
+}

@@ -4,8 +4,11 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/arran4/vifstab/internal/rules"
 )
@@ -41,6 +44,34 @@ func (m MockOSProvider) Readlink(name string) (string, error) {
 		return target, nil
 	}
 	return "", os.ErrNotExist
+}
+
+type symlinkFileInfo struct {
+	name string
+	mode fs.FileMode
+}
+
+func (s symlinkFileInfo) Name() string       { return filepath.Base(s.name) }
+func (s symlinkFileInfo) Size() int64        { return 0 }
+func (s symlinkFileInfo) Mode() fs.FileMode  { return s.mode }
+func (s symlinkFileInfo) ModTime() time.Time { return time.Time{} }
+func (s symlinkFileInfo) IsDir() bool        { return s.mode.IsDir() }
+func (s symlinkFileInfo) Sys() any           { return nil }
+
+func (m MockOSProvider) Lstat(name string) (fs.FileInfo, error) {
+	if _, ok := m.symlinks[name]; ok {
+		return symlinkFileInfo{name: name, mode: fs.ModeSymlink | 0777}, nil
+	}
+	dirPrefix := strings.TrimSuffix(name, "/") + "/"
+	for k := range m.symlinks {
+		if strings.HasPrefix(k, dirPrefix) {
+			return symlinkFileInfo{name: name, mode: fs.ModeDir | 0755}, nil
+		}
+	}
+	if len(name) > 0 && name[0] == '/' {
+		name = name[1:]
+	}
+	return m.fsys.Stat(name)
 }
 
 func (m MockOSProvider) Stat(name string) (fs.FileInfo, error) {
@@ -644,6 +675,146 @@ func TestCacheFS_ProviderBackedFailures(t *testing.T) {
 		c := rules.NewCacheFS(cache, fsys)
 		if st := c.CheckGroupExists(1000); st != rules.Unknown {
 			t.Errorf("Expected generic error accessing group to map to Unknown, got %v", st)
+		}
+	})
+}
+
+func TestActualFS_GetFileInfo_SymlinksAndAliases(t *testing.T) {
+	t.Run("system fstab direct relative symlink", func(t *testing.T) {
+		api := rules.ActualFS{
+			OS: MockOSProvider{
+				fsys: fstest.MapFS{
+					"etc/fstab.real": {Data: []byte("ok\n"), Mode: 0640},
+				},
+				symlinks: map[string]string{
+					"/etc/fstab": "fstab.real",
+				},
+			},
+		}
+		info, err := api.GetFileInfo("/etc/fstab")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.State != rules.Exists || !info.IsSymlink || info.ParentSymlink || info.ResolvedPath != "/etc/fstab.real" || info.SystemFstabAlias {
+			t.Fatalf("unexpected info: %+v", info)
+		}
+		if info.Mode.Perm() != 0640 {
+			t.Fatalf("expected target mode 0640, got %04o", info.Mode.Perm())
+		}
+
+		// Reverse alias lookup via resolved target
+		rev, err := api.GetFileInfo("/etc/fstab.real")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rev.State != rules.Exists || !rev.SystemFstabAlias || rev.SystemFstabResolved != "/etc/fstab.real" {
+			t.Fatalf("expected reverse alias match, got %+v", rev)
+		}
+	})
+
+	t.Run("symlinked parent directory", func(t *testing.T) {
+		api := rules.ActualFS{
+			OS: MockOSProvider{
+				fsys: fstest.MapFS{
+					"mnt/etc/fstab": {Data: []byte("ok\n"), Mode: 0644},
+				},
+				symlinks: map[string]string{
+					"/etc": "/mnt/etc",
+				},
+			},
+		}
+		info, err := api.GetFileInfo("/etc/fstab")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.State != rules.Exists || !info.ParentSymlink || info.IsSymlink || info.ResolvedPath != "/mnt/etc/fstab" {
+			t.Fatalf("unexpected parent symlink info: %+v", info)
+		}
+	})
+
+	t.Run("forward alias chain to /etc/fstab", func(t *testing.T) {
+		api := rules.ActualFS{
+			OS: MockOSProvider{
+				fsys: fstest.MapFS{
+					"etc/fstab": {Data: []byte("ok\n"), Mode: 0644},
+				},
+				symlinks: map[string]string{
+					"/tmp/link1": "/tmp/link2",
+					"/tmp/link2": "../etc/fstab",
+				},
+			},
+		}
+		info, err := api.GetFileInfo("/tmp/link1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.State != rules.Exists || !info.IsSymlink || !info.SystemFstabAlias || info.ResolvedPath != "/etc/fstab" {
+			t.Fatalf("unexpected forward alias info: %+v", info)
+		}
+	})
+
+	t.Run("broken system symlink and ordinary non-system symlink", func(t *testing.T) {
+		api := rules.ActualFS{
+			OS: MockOSProvider{
+				fsys: fstest.MapFS{
+					"tmp/real": {Data: []byte("ok\n"), Mode: 0644},
+				},
+				symlinks: map[string]string{
+					"/etc/fstab": "/etc/missing-target",
+					"/tmp/link":  "/tmp/real",
+				},
+			},
+		}
+		broken, err := api.GetFileInfo("/etc/fstab")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if broken.State != rules.DoesNotExist || !broken.IsSymlink || broken.ResolvedPath != "/etc/missing-target" {
+			t.Fatalf("unexpected broken symlink info: %+v", broken)
+		}
+
+		ordinary, err := api.GetFileInfo("/tmp/link")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ordinary.State != rules.Exists || !ordinary.IsSymlink || ordinary.SystemFstabAlias {
+			t.Fatalf("ordinary symlink misclassified: %+v", ordinary)
+		}
+	})
+
+	t.Run("symlink loop yields unknown state", func(t *testing.T) {
+		api := rules.ActualFS{
+			OS: MockOSProvider{
+				fsys: fstest.MapFS{},
+				symlinks: map[string]string{
+					"/etc/a": "/etc/b",
+					"/etc/b": "/etc/a",
+				},
+			},
+		}
+		info, err := api.GetFileInfo("/etc/a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.State == rules.Exists || info.ResolutionState != rules.Unknown {
+			t.Fatalf("expected unknown state on loop, got %+v", info)
+		}
+	})
+
+	t.Run("relative etc/fstab is not system alias", func(t *testing.T) {
+		api := rules.ActualFS{
+			OS: MockOSProvider{
+				fsys: fstest.MapFS{
+					"etc/fstab": {Data: []byte("ok\n"), Mode: 0644},
+				},
+			},
+		}
+		info, err := api.GetFileInfo("etc/fstab")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.SystemFstabAlias {
+			t.Fatalf("relative path should not be marked SystemFstabAlias: %+v", info)
 		}
 	})
 }
