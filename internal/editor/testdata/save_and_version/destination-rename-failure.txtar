@@ -67,4 +67,4 @@ false
 -- expected/Versioned --
 false
 -- expected/Err --
-failed to replace destination file: rename failure
+failed to replace destination file "/etc/fstab" from "etc/vifstab-tmp-mock": rename failure

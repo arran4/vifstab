@@ -67,4 +67,4 @@ true
 -- expected/Versioned --
 false
 -- expected/Err --
-rcs update failed: failed to replace rcs file: rcs rename error
+rcs update failed for "/etc/fstab" in "/var/backup": failed to replace rcs archive "/var/backup/fstab,v" from "var/backup/rcs-tmp-mock": rcs rename error

@@ -17,4 +17,4 @@ true
 -- expected/Versioned --
 false
 -- expected/Err --
-rcs update failed: failed to create temporary rcs file: rcs temp create error
+rcs update failed for "/etc/fstab" in "/var/backup": failed to create temporary rcs file in "/var/backup" for "/var/backup/fstab,v": rcs temp create error

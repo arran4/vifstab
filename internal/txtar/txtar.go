@@ -194,8 +194,11 @@ func ParseTXTAR(data []byte) (*Snapshot, error) {
 			s.Manifest = m
 		case name == "provider/inventory.json":
 			var inv rules.BlockDeviceInventory
-			if err := decodeJSON(file.Data, &inv); err != nil || bytes.Equal(bytes.TrimSpace(file.Data), []byte("null")) {
-				return nil, fmt.Errorf("malformed provider/inventory.json: %v", err)
+			if err := decodeJSON(file.Data, &inv); err != nil {
+				return nil, fmt.Errorf("malformed provider/inventory.json: %w", err)
+			}
+			if bytes.Equal(bytes.TrimSpace(file.Data), []byte("null")) {
+				return nil, fmt.Errorf("malformed provider/inventory.json: null JSON value")
 			}
 			if _, ok := s.MockFS[name]; ok {
 				return nil, fmt.Errorf("ambiguous provider inventory section")
@@ -203,8 +206,11 @@ func ParseTXTAR(data []byte) (*Snapshot, error) {
 			s.MockFS[name] = &fstest.MapFile{Data: file.Data}
 		case name == "provider/observations.json":
 			var o *Observations
-			if err := decodeJSON(file.Data, &o); err != nil || o == nil {
-				return nil, fmt.Errorf("malformed provider/observations.json: %v", err)
+			if err := decodeJSON(file.Data, &o); err != nil {
+				return nil, fmt.Errorf("malformed provider/observations.json: %w", err)
+			}
+			if o == nil {
+				return nil, fmt.Errorf("malformed provider/observations.json: null JSON value")
 			}
 			// JSON null must not decode into ExistState's zero value (Exists).
 			var fields map[string]json.RawMessage
@@ -323,8 +329,13 @@ func ReplaySnapshot(s *Snapshot) (rules.API, error) {
 					return nil, fmt.Errorf("malformed block_devices cache: %w", err)
 				}
 				inv.Available = true
-			} else if err := decodeJSON([]byte(v), &inv); err != nil || strings.TrimSpace(v) == "null" {
-				return nil, fmt.Errorf("malformed block_devices cache: %v", err)
+			} else {
+				if err := decodeJSON([]byte(v), &inv); err != nil {
+					return nil, fmt.Errorf("malformed block_devices cache: %w", err)
+				}
+				if strings.TrimSpace(v) == "null" {
+					return nil, fmt.Errorf("malformed block_devices cache: null JSON value")
+				}
 			}
 			c.Set(rules.CacheKey(k), inv)
 		case strings.HasPrefix(k, "file_exists:"), strings.HasPrefix(k, "block_exists:"), strings.HasPrefix(k, "block_device_exists:"), strings.HasPrefix(k, "user_exists:"), strings.HasPrefix(k, "group_exists:"):
@@ -477,14 +488,14 @@ func CaptureSystem(ctx context.Context, api rules.API, fstabPath string, unredac
 	}
 	f, err := textinput.Open(fstabPath)
 	if err != nil {
-		return nil, fmt.Errorf("read fstab: %w", err)
+		return nil, fmt.Errorf("open fstab file %q for capture: %w", fstabPath, err)
 	}
 	result, err := CaptureReader(ctx, api, f, unredacted)
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("capture fstab file %q: %w", fstabPath, err)
 	}
 	if result.ValidationError != nil {
 		return nil, fmt.Errorf("capture validation: %w", result.ValidationError)

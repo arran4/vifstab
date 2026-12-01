@@ -9,4 +9,4 @@ false
 -- expected/Versioned --
 false
 -- expected/Err --
-failed to write to temporary destination file: write failure
+failed to write to temporary destination file "etc/vifstab-tmp-mock" for "/etc/fstab": write failure

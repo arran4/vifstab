@@ -67,4 +67,4 @@ true
 -- expected/Versioned --
 false
 -- expected/Err --
-rcs update failed: failed to write to temporary rcs file: rcs temp write error
+rcs update failed for "/etc/fstab" in "/var/backup": failed to write temporary rcs file "var/backup/rcs-tmp-mock" for "/var/backup/fstab,v": rcs temp write error

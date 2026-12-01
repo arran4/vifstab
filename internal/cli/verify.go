@@ -39,12 +39,12 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 	}
 	if static {
 		if _, err := fmt.Fprintln(report, "Static verification: live observations are unchecked/unknown."); err != nil {
-			return err
+			return fmt.Errorf("write verification notice: %w", err)
 		}
 	}
 	input, closeInput, err := openInput(file)
 	if err != nil {
-		return fmt.Errorf("open fstab %q for verification: %w", file, err)
+		return fmt.Errorf("open fstab file %q for verification: %w", file, err)
 	}
 	defer closeInput()
 	if capture != "" {
@@ -55,13 +55,13 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 		}
 		result, err := txtar.CaptureReader(context.Background(), api, input, unredacted)
 		if err != nil {
-			return fmt.Errorf("capture failed: %w", err)
+			return fmt.Errorf("capture %q to %q: %w", file, capture, err)
 		}
 		if err := writeCapture(capture, result.Archive); err != nil {
 			return err
 		}
 		if result.ValidationError != nil {
-			return fmt.Errorf("capture saved; verification failed: %w", result.ValidationError)
+			return applicationError(fmt.Errorf("capture saved to %q; verification of %q failed: %w", capture, file, result.ValidationError))
 		}
 		return Report(report, result.Issues)
 	}
@@ -100,22 +100,22 @@ func verifySnapshot(path string) error {
 	defer closeInput()
 	data, err := txtar.Read(input)
 	if err != nil {
-		return fmt.Errorf("failed to read txtar input: %w", err)
+		return fmt.Errorf("read txtar snapshot %q: %w", path, err)
 	}
 	snapshot, err := txtar.ParseTXTAR(data)
 	if err != nil {
-		return fmt.Errorf("failed to parse txtar file: %w", err)
+		return fmt.Errorf("parse txtar snapshot %q: %w", path, err)
 	}
 	api, err := txtar.ReplaySnapshot(snapshot)
 	if err != nil {
-		return fmt.Errorf("failed to setup replay environment: %w", err)
+		return fmt.Errorf("setup replay environment for snapshot %q: %w", path, err)
 	}
 	if _, err := fmt.Fprintln(os.Stdout, "Snapshot verification: missing observations remain unknown; only recorded host data is used."); err != nil {
-		return err
+		return fmt.Errorf("write snapshot verification notice: %w", err)
 	}
 	issues, err := editor.VerifyAndLintReaderTarget(bytes.NewReader(snapshot.Fstab), api, "/etc/fstab")
 	if err != nil {
-		return err
+		return applicationError(fmt.Errorf("verify snapshot %q: %w", path, err))
 	}
 	return Report(os.Stdout, issues)
 }
