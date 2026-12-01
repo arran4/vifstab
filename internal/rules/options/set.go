@@ -39,6 +39,16 @@ func (s OptionSet) All(key string) []OptionState {
 // Has reports whether key occurs, including bare flags and empty values.
 func (s OptionSet) Has(key string) bool { return len(s.byKey[key]) != 0 }
 
+// FirstIndex returns the first source-order index of key.
+func (s OptionSet) FirstIndex(key string) (int, bool) {
+	for i, option := range s.ordered {
+		if option.Key == key {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
 // Last returns the final occurrence of key, for explicitly last-value policies.
 func (s OptionSet) Last(key string) (OptionState, bool) {
 	values := s.byKey[key]
