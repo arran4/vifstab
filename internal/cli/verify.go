@@ -65,7 +65,11 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 		}
 		return Report(report, result.Issues)
 	}
-	issues, err := editor.VerifyAndLintReader(input, api)
+	target := file
+	if file == "-" {
+		target = ""
+	}
+	issues, err := editor.VerifyAndLintReaderTarget(input, api, target)
 	if err != nil {
 		return applicationError(err)
 	}
@@ -109,7 +113,7 @@ func verifySnapshot(path string) error {
 	if _, err := fmt.Fprintln(os.Stdout, "Snapshot verification: missing observations remain unknown; only recorded host data is used."); err != nil {
 		return err
 	}
-	issues, err := editor.VerifyAndLintReader(bytes.NewReader(snapshot.Fstab), api)
+	issues, err := editor.VerifyAndLintReaderTarget(bytes.NewReader(snapshot.Fstab), api, "/etc/fstab")
 	if err != nil {
 		return err
 	}
