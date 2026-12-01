@@ -49,6 +49,9 @@ func (r *FstabPermissionsRule) ValidateFile(ctx context.Context, api rules.API) 
 func (r *FstabPermissionsRule) validateTarget(ctx context.Context, api rules.API, rawLine string) ([]rules.ValidationIssue, error) {
 	targetPath := rules.TargetFstabFromContext(ctx)
 	if targetPath == "" {
+		if rules.TargetFstabSpecified(ctx) {
+			return nil, nil
+		}
 		targetPath = "/etc/fstab"
 	}
 

@@ -146,7 +146,7 @@ func EditAndLint(cfg config.Config, api rules.API, deps Dependencies) error {
 	deps = deps.withDefaults()
 	original, content, err := snapshotDestination(cfg.FilePath, deps.FS)
 	if err != nil {
-		return fmt.Errorf("failed to snapshot destination before editing: %w", err)
+		return fmt.Errorf("snapshot fstab %q before editing: %w", cfg.FilePath, err)
 	}
 
 	// 1. Copy target file to temp
