@@ -7,10 +7,10 @@ options:
 UUID=1111-2222 /boot/efi vfat defaults 1 2
 
 # Invalid case 1: /boot with ESP type but ext4
-LABEL=gentooboot /boot ext4 defaults 1 2
+LABEL=exampleboot /boot ext4 defaults 1 2
 
 # Invalid case 2: /efi with non-ESP type and vfat
-UUID=8F53-C3B9 /efi vfat defaults 1 2
+UUID=2222-3333 /efi vfat defaults 1 2
 
 # Invalid case 3: declared vs detected mismatch
 /dev/sda1 /mnt ext4 defaults 1 2
@@ -24,7 +24,7 @@ nodev	proc
 	vfat
 -- cache --
 proc_filesystems=sysfs,tmpfs,proc,ext4,vfat
-block_devices=[{"path":"/dev/sda1","device_id":"8:1","fstype":"vfat","parttype":"c12a7328-f81f-11d2-ba4b-00a0c93ec93b","label":"gentooboot"},{"path":"/dev/sda2","device_id":"8:2","fstype":"vfat","parttype":"ebd0a0a2-b9e5-4433-87c0-68b6b72699c7","uuid":"8F53-C3B9","mountpoints":["/efi"]},{"path":"/dev/sda3","device_id":"8:3","fstype":"vfat","parttype":"c12a7328-f81f-11d2-ba4b-00a0c93ec93b","uuid":"1111-2222"}]
+block_devices=[{"path":"/dev/sda1","device_id":"8:1","fstype":"vfat","parttype":"c12a7328-f81f-11d2-ba4b-00a0c93ec93b","label":"exampleboot"},{"path":"/dev/sda2","device_id":"8:2","fstype":"vfat","parttype":"ebd0a0a2-b9e5-4433-87c0-68b6b72699c7","uuid":"2222-3333","mountpoints":["/efi"]},{"path":"/dev/sda3","device_id":"8:3","fstype":"vfat","parttype":"c12a7328-f81f-11d2-ba4b-00a0c93ec93b","uuid":"1111-2222"}]
 -- options.json --
 {
   "rules": ["PartitionRole"]

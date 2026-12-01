@@ -1,9 +1,9 @@
 -- input/etc/fstab --
 # Valid Ceph mounts
-cephuser@.cephfs=/ /mnt/ceph ceph mon_addr=192.168.0.1:6789,noatime,_netdev 0 0
-name=admin@07fe3187-00d9-42a3-814b-72a4d5e7d5be.fs_name=/ /mnt/ceph ceph mon_addr=1.2.3.4 0 0
-192.168.0.1:/ /mnt/ceph ceph name=admin,secret=AQATSKdNGBnwLhAAnNDKnH65FmVKpXZJVasUeQ== 0 0
-192.168.0.1:/ /mnt/ceph ceph name=admin,secretfile=/etc/ceph/admin.secret 0 0
+cephuser@.cephfs=/ /mnt/ceph ceph mon_addr=192.0.2.1:6789,noatime,_netdev 0 0
+name=admin@11111111-1111-1111-1111-111111111111.fs_name=/ /mnt/ceph ceph mon_addr=192.0.2.4 0 0
+192.0.2.1:/ /mnt/ceph ceph name=admin,secret=EXAMPLE_CEPH_KEY_PLACEHOLDER== 0 0
+192.0.2.1:/ /mnt/ceph ceph name=admin,secretfile=/etc/ceph/admin.secret 0 0
 
 # Invalid Ceph mounts
 cephuser@.cephfs=/ /mnt/ceph ceph ms_mode=invalid_mode 0 0

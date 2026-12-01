@@ -62,13 +62,13 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "Gentoo /boot ESP with ext4",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "LABEL=gentooboot /boot ext4 defaults 1 2",
+				RawLine: "LABEL=exampleboot /boot ext4 defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"LABEL=gentooboot", "/boot", "ext4", "defaults", "1", "2"},
+				Fields:  []string{"LABEL=exampleboot", "/boot", "ext4", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{Path: "/dev/sda1", FSType: "ext4", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "gentooboot"},
+					{Path: "/dev/sda1", FSType: "ext4", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "exampleboot"},
 				},
 			},
 			wantIssues: []string{
@@ -78,13 +78,13 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "Gentoo /efi with non-ESP type",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "UUID=8F53-C3B9 /efi vfat defaults 1 2",
+				RawLine: "UUID=2222-3333 /efi vfat defaults 1 2",
 				LineNum: 2,
-				Fields:  []string{"UUID=8F53-C3B9", "/efi", "vfat", "defaults", "1", "2"},
+				Fields:  []string{"UUID=2222-3333", "/efi", "vfat", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{Path: "/dev/sda2", FSType: "vfat", PartType: "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", UUID: "8F53-C3B9"},
+					{Path: "/dev/sda2", FSType: "vfat", PartType: "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", UUID: "2222-3333"},
 				},
 			},
 			wantIssues: []string{
@@ -94,13 +94,13 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "mismatched declared fstype vs detected",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "LABEL=gentooboot /boot ext4 defaults 1 2",
+				RawLine: "LABEL=exampleboot /boot ext4 defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"LABEL=gentooboot", "/boot", "ext4", "defaults", "1", "2"},
+				Fields:  []string{"LABEL=exampleboot", "/boot", "ext4", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{Path: "/dev/sda1", FSType: "btrfs", PartType: "0fc63daf-8483-4772-8e79-3d69d8477de4", Label: "gentooboot"},
+					{Path: "/dev/sda1", FSType: "btrfs", PartType: "0fc63daf-8483-4772-8e79-3d69d8477de4", Label: "exampleboot"},
 				},
 			},
 			wantIssues: []string{
@@ -110,13 +110,13 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "auto fstype ignores declared mismatch",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "LABEL=gentooboot /boot auto defaults 1 2",
+				RawLine: "LABEL=exampleboot /boot auto defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"LABEL=gentooboot", "/boot", "auto", "defaults", "1", "2"},
+				Fields:  []string{"LABEL=exampleboot", "/boot", "auto", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{Path: "/dev/sda1", FSType: "ext4", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "gentooboot"},
+					{Path: "/dev/sda1", FSType: "ext4", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "exampleboot"},
 				},
 			},
 			wantIssues: []string{
@@ -126,13 +126,13 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "valid declared/detected vfat + ESP",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "LABEL=gentooboot /boot/efi vfat defaults 1 2",
+				RawLine: "LABEL=exampleboot /boot/efi vfat defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"LABEL=gentooboot", "/boot/efi", "vfat", "defaults", "1", "2"},
+				Fields:  []string{"LABEL=exampleboot", "/boot/efi", "vfat", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{Path: "/dev/sda1", FSType: "vfat", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "gentooboot"},
+					{Path: "/dev/sda1", FSType: "vfat", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "exampleboot"},
 				},
 			},
 			wantIssues: []string{},
@@ -140,13 +140,13 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "actual non-FAT + ESP",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "LABEL=gentooboot /boot/efi ext4 defaults 1 2",
+				RawLine: "LABEL=exampleboot /boot/efi ext4 defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"LABEL=gentooboot", "/boot/efi", "ext4", "defaults", "1", "2"},
+				Fields:  []string{"LABEL=exampleboot", "/boot/efi", "ext4", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{Path: "/dev/sda1", FSType: "ext4", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "gentooboot"},
+					{Path: "/dev/sda1", FSType: "ext4", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "exampleboot"},
 				},
 			},
 			wantIssues: []string{
@@ -156,13 +156,13 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "detected filesystem unavailable",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "LABEL=gentooboot /boot/efi ext4 defaults 1 2",
+				RawLine: "LABEL=exampleboot /boot/efi ext4 defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"LABEL=gentooboot", "/boot/efi", "ext4", "defaults", "1", "2"},
+				Fields:  []string{"LABEL=exampleboot", "/boot/efi", "ext4", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{Path: "/dev/sda1", FSType: "", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "gentooboot"},
+					{Path: "/dev/sda1", FSType: "", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "exampleboot"},
 				},
 			},
 			wantIssues: []string{}, // do not guess from fstab
@@ -170,13 +170,13 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "FAT EFI mount with non-ESP type",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "UUID=8F53-C3B9 /efi vfat defaults 1 2",
+				RawLine: "UUID=2222-3333 /efi vfat defaults 1 2",
 				LineNum: 2,
-				Fields:  []string{"UUID=8F53-C3B9", "/efi", "vfat", "defaults", "1", "2"},
+				Fields:  []string{"UUID=2222-3333", "/efi", "vfat", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{Path: "/dev/sda2", FSType: "vfat", PartType: "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", UUID: "8F53-C3B9"},
+					{Path: "/dev/sda2", FSType: "vfat", PartType: "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", UUID: "2222-3333"},
 				},
 			},
 			wantIssues: []string{
@@ -186,14 +186,14 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "/boot ESP plus genuinely distinct FAT EFI device",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "LABEL=gentooboot /boot ext4 defaults 1 2",
+				RawLine: "LABEL=exampleboot /boot ext4 defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"LABEL=gentooboot", "/boot", "ext4", "defaults", "1", "2"},
+				Fields:  []string{"LABEL=exampleboot", "/boot", "ext4", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{DeviceID: "8:1", Path: "/dev/sda1", FSType: "ext4", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "gentooboot"},
-					{DeviceID: "8:2", Path: "/dev/sda2", FSType: "vfat", PartType: "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", UUID: "8F53-C3B9", MountPoints: []string{"/efi"}},
+					{DeviceID: "8:1", Path: "/dev/sda1", FSType: "ext4", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "exampleboot"},
+					{DeviceID: "8:2", Path: "/dev/sda2", FSType: "vfat", PartType: "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", UUID: "2222-3333", MountPoints: []string{"/efi"}},
 				},
 			},
 			wantIssues: []string{
@@ -204,14 +204,14 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "same physical device represented through multiple aliases/mountpoints",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "LABEL=gentooboot /boot ext4 defaults 1 2",
+				RawLine: "LABEL=exampleboot /boot ext4 defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"LABEL=gentooboot", "/boot", "ext4", "defaults", "1", "2"},
+				Fields:  []string{"LABEL=exampleboot", "/boot", "ext4", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{DeviceID: "8:1", Path: "/dev/sda1", FSType: "vfat", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "gentooboot", MountPoints: []string{"/efi"}},
-					{DeviceID: "8:1", Path: "/dev/disk/by-uuid/123", FSType: "vfat", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "gentooboot", MountPoints: []string{"/efi"}}, // same DeviceID!
+					{DeviceID: "8:1", Path: "/dev/sda1", FSType: "vfat", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "exampleboot", MountPoints: []string{"/efi"}},
+					{DeviceID: "8:1", Path: "/dev/disk/by-uuid/123", FSType: "vfat", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", Label: "exampleboot", MountPoints: []string{"/efi"}}, // same DeviceID!
 				},
 			},
 			wantIssues: []string{
@@ -221,13 +221,13 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "UUID resolution",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "UUID=8F53-C3B9 /boot/efi vfat defaults 1 2",
+				RawLine: "UUID=2222-3333 /boot/efi vfat defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"UUID=8F53-C3B9", "/boot/efi", "vfat", "defaults", "1", "2"},
+				Fields:  []string{"UUID=2222-3333", "/boot/efi", "vfat", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{Path: "/dev/sda1", FSType: "vfat", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", UUID: "8F53-C3B9"},
+					{Path: "/dev/sda1", FSType: "vfat", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", UUID: "2222-3333"},
 				},
 			},
 			wantIssues: []string{},
@@ -235,13 +235,13 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "/dev/disk/by-uuid resolution",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "/dev/disk/by-uuid/8F53-C3B9 /boot/efi vfat defaults 1 2",
+				RawLine: "/dev/disk/by-uuid/2222-3333 /boot/efi vfat defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"/dev/disk/by-uuid/8F53-C3B9", "/boot/efi", "vfat", "defaults", "1", "2"},
+				Fields:  []string{"/dev/disk/by-uuid/2222-3333", "/boot/efi", "vfat", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs: []rules.BlockDevice{
-					{Path: "/dev/sda1", FSType: "vfat", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", UUID: "8F53-C3B9"},
+					{Path: "/dev/sda1", FSType: "vfat", PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", UUID: "2222-3333"},
 				},
 			},
 			wantIssues: []string{},
@@ -249,9 +249,9 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "missing device (available=true)",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "UUID=8F53-C3B9 /boot/efi vfat defaults 1 2",
+				RawLine: "UUID=2222-3333 /boot/efi vfat defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"UUID=8F53-C3B9", "/boot/efi", "vfat", "defaults", "1", "2"},
+				Fields:  []string{"UUID=2222-3333", "/boot/efi", "vfat", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs:      []rules.BlockDevice{},
@@ -264,9 +264,9 @@ func TestPartitionRoleRule(t *testing.T) {
 		{
 			name: "missing device (available=false)",
 			fstabEntry: &rules.FstabEntry{
-				RawLine: "UUID=8F53-C3B9 /boot/efi vfat defaults 1 2",
+				RawLine: "UUID=2222-3333 /boot/efi vfat defaults 1 2",
 				LineNum: 1,
-				Fields:  []string{"UUID=8F53-C3B9", "/boot/efi", "vfat", "defaults", "1", "2"},
+				Fields:  []string{"UUID=2222-3333", "/boot/efi", "vfat", "defaults", "1", "2"},
 			},
 			api: mockAPIPartition{
 				devs:      []rules.BlockDevice{},
@@ -307,10 +307,10 @@ func TestPartitionRoleRule_MoreResolution(t *testing.T) {
 				Path:     "/dev/sda1",
 				FSType:   "vfat",
 				PartType: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
-				Label:    "Gentoo Boot",
+				Label:    "Example Boot",
 				PartUUID: "1234",
 				Aliases: []string{
-					"/dev/disk/by-label/gentooboot",
+					"/dev/disk/by-label/exampleboot",
 					"/dev/disk/by-partuuid/1234",
 					"/dev/disk/by-path/pci-0000:00:1f.2-ata-1",
 					"/dev/disk/by-id/ata-VBOX_HARDDISK_VB0e7f7881-80718d05",
@@ -322,7 +322,7 @@ func TestPartitionRoleRule_MoreResolution(t *testing.T) {
 
 	validEntries := []string{
 		"PARTUUID=1234 /boot/efi vfat defaults 1 2",
-		"LABEL=Gentoo\\040Boot /boot/efi vfat defaults 1 2",
+		"LABEL=Example\\040Boot /boot/efi vfat defaults 1 2",
 		"/dev/disk/by-partuuid/1234 /boot/efi vfat defaults 1 2",
 		"/dev/sda1 /boot/efi vfat defaults 1 2",
 		"/dev/disk/by-path/pci-0000:00:1f.2-ata-1 /boot/efi vfat defaults 1 2",

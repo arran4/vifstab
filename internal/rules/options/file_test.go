@@ -17,7 +17,7 @@ func TestFileOption(t *testing.T) {
 			"/etc/ceph/escaped file": true,
 		},
 	}
-	entry := &rules.FstabEntry{LineNum: 14, RawLine: "192.168.0.1:/ /mnt ceph name=admin,secretfile=/etc/ceph/admin.secret 0 0"}
+	entry := &rules.FstabEntry{LineNum: 14, RawLine: "192.0.2.1:/ /mnt ceph name=admin,secretfile=/etc/ceph/admin.secret 0 0"}
 	opt := options.FileOption{CheckExistence: true}
 
 	t.Run("existing file", func(t *testing.T) {

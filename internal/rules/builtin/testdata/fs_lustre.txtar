@@ -13,17 +13,17 @@ Invalid value 'bad' for lustre mount option 'md_stripe_cache_size' on line 12, m
 Invalid value 'bad' for lustre mount option 'recovery_time_soft' on line 13, must be an integer
 Invalid value 'bad' for lustre mount option 'recovery_time_hard' on line 14, must be an integer
 -- input/etc/fstab --
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre defaults 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre defaults,flock,noflock,localflock,user_xattr,nouser_xattr,user_fid2path,nouser_fid2path,retry=5,always_ping,lazystatfs,nolazystatfs,verbose,noverbose,mgssec=null,mgssec=plain,mgssec=gssnull,mgssec=krb5n,mgssec=krb5a,mgssec=krb5i,mgssec=krb5p,mgssec=skn,mgssec=ska,mgssec=ski,mgssec=skpi,skpath=/etc/lustre,exclude=ost1:ost2,nosvc,nomgs,abort_recov,max_sectors_kb=1024,md_stripe_cache_size=1024,recovery_time_soft=300,recovery_time_hard=900,noscrub,mgsname=myname,mgsnode=mynode 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre badopt 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre mgssec 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre mgssec=invalidflavor 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre flock=1 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre skpath 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre exclude 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre retry 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre retry=bad 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre max_sectors_kb=bad 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre md_stripe_cache_size=bad 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre recovery_time_soft=bad 0 0
-10.0.0.1@tcp0:/lustre /mnt/lustre lustre recovery_time_hard=bad 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre defaults 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre defaults,flock,noflock,localflock,user_xattr,nouser_xattr,user_fid2path,nouser_fid2path,retry=5,always_ping,lazystatfs,nolazystatfs,verbose,noverbose,mgssec=null,mgssec=plain,mgssec=gssnull,mgssec=krb5n,mgssec=krb5a,mgssec=krb5i,mgssec=krb5p,mgssec=skn,mgssec=ska,mgssec=ski,mgssec=skpi,skpath=/etc/lustre,exclude=ost1:ost2,nosvc,nomgs,abort_recov,max_sectors_kb=1024,md_stripe_cache_size=1024,recovery_time_soft=300,recovery_time_hard=900,noscrub,mgsname=myname,mgsnode=mynode 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre badopt 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre mgssec 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre mgssec=invalidflavor 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre flock=1 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre skpath 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre exclude 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre retry 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre retry=bad 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre max_sectors_kb=bad 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre md_stripe_cache_size=bad 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre recovery_time_soft=bad 0 0
+203.0.113.1@tcp0:/lustre /mnt/lustre lustre recovery_time_hard=bad 0 0
