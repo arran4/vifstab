@@ -1,12 +1,9 @@
 Compiled, isolated support/verification regression: snapshot-empty.
--- args.json --
+-- ARGS.json --
 ["verify", "--snapshot", "-"]
--- fstab --
--- stdin.json --
+-- FSTAB.txt --
+-- STDIN.quote --
 "-- input/etc/fstab --\n"
--- status --
-0
--- stdout.json --
-"Snapshot verification: missing observations remain unknown; only recorded host data is used.\nValidation successful.\n"
--- stderr.json --
-""
+-- STDOUT.txt --
+Snapshot verification: missing observations remain unknown; only recorded host data is used.
+Validation successful.

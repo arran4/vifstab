@@ -1,10 +1,6 @@
 Executable regression: bare; default fstab is a build-time fixture.
--- args.json --
+-- ARGS.json --
 []
--- fstab --
--- stdin --
--- status --
-0
--- stdout --
+-- FSTAB.txt --
+-- STDOUT.txt --
 Validation successful.
--- stderr --

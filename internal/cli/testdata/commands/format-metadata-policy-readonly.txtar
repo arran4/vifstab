@@ -1,11 +1,9 @@
 Executable regression: format-metadata-policy-readonly; rejects write-only flag without --in-place.
--- args.json --
+-- ARGS.json --
 ["format", "--metadata-policy", "best-effort"]
--- fstab --
+-- FSTAB.txt --
 # fixture
--- stdin --
--- status --
-1
--- stdout --
--- stderr --
+-- STDERR.txt --
 Error: format failed: --metadata-policy requires --in-place
+-- STATUS --
+1

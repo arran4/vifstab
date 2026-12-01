@@ -1,13 +1,12 @@
 Compiled, isolated support/verification regression: static-invalid-option.
--- args.json --
+-- ARGS.json --
 ["verify", "--static"]
--- fstab --
+-- FSTAB.txt --
 UUID=fixture /fixture ext4 invalid-option 0 2
--- stdin.json --
-""
--- status --
+-- STDOUT.txt --
+Static verification: live observations are unchecked/unknown.
+Validation issues found:
+ - [error] Unknown ext4 mount option 'invalid-option' on line 1 (Line: UUID=fixture /fixture ext4 invalid-option 0 2)
+ - [info] Kernel filesystem support unknown: metadata unavailable (Line: UUID=fixture /fixture ext4 invalid-option 0 2)
+-- STATUS --
 1
--- stdout.json --
-"Static verification: live observations are unchecked/unknown.\nValidation issues found:\n - [error] Unknown ext4 mount option 'invalid-option' on line 1 (Line: UUID=fixture /fixture ext4 invalid-option 0 2)\n - [info] Kernel filesystem support unknown: metadata unavailable (Line: UUID=fixture /fixture ext4 invalid-option 0 2)\n"
--- stderr.json --
-""

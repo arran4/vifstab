@@ -1,12 +1,8 @@
 Executable regression: unknown; default fstab is a build-time fixture.
--- args.json --
+-- ARGS.json --
 ["bogus"]
--- fstab --
--- stdin --
--- status --
-1
--- stdout --
--- stderr --
+-- FSTAB.txt --
+-- STDERR.txt --
 Usage: vifstab <subcommand>
 
 Verify Linux fstab or explicitly edit.
@@ -21,3 +17,5 @@ Subcommands:
             remain unknown.
     verify  Verify fstab read-only with the caller's credentials.
 Error: unknown command: bogus
+-- STATUS --
+1

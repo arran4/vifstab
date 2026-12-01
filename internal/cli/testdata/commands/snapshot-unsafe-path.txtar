@@ -1,12 +1,10 @@
 Compiled, isolated support/verification regression: snapshot-unsafe-path.
--- args.json --
+-- ARGS.json --
 ["verify", "--snapshot", "-"]
--- fstab --
--- stdin.json --
+-- FSTAB.txt --
+-- STDIN.quote --
 "-- input/etc/fstab --\n-- ../escape --\nno\n"
--- status --
+-- STDERR.txt --
+Error: verify failed: failed to parse txtar file: unsafe path in archive: ../escape
+-- STATUS --
 1
--- stdout.json --
-""
--- stderr.json --
-"Error: verify failed: failed to parse txtar file: unsafe path in archive: ../escape\n"

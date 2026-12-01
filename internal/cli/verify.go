@@ -14,6 +14,11 @@ import (
 )
 
 func verify(file, snapshot, capture string, static, unredacted bool, seen map[string]bool) error {
+	return verifyWithEnv(file, snapshot, capture, static, unredacted, seen, defaultRuntimeEnv())
+}
+
+func verifyWithEnv(file, snapshot, capture string, static, unredacted bool, seen map[string]bool, env runtimeEnv) error {
+	env = env.withDefaults()
 	if seen["snapshot"] && snapshot == "" {
 		return fmt.Errorf("--snapshot requires a non-empty input path")
 	}
@@ -24,40 +29,40 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 		if capture != "" || seen["static"] || seen["file"] || seen["unredacted"] {
 			return fmt.Errorf("--snapshot cannot be combined with --file, --capture, --static or --unredacted")
 		}
-		return verifySnapshot(snapshot)
+		return verifySnapshotWithEnv(snapshot, env)
 	}
 	if unredacted && capture == "" {
 		return fmt.Errorf("--unredacted requires --capture")
 	}
-	var api rules.API = rules.ActualFS{}
+	api := env.api
 	if static {
 		api = rules.StaticAPI{}
 	}
-	var report io.Writer = os.Stdout
+	report := env.stdout
 	if capture == "-" {
-		report = os.Stderr
+		report = env.stderr
 	}
 	if static {
 		if _, err := fmt.Fprintln(report, "Static verification: live observations are unchecked/unknown."); err != nil {
 			return err
 		}
 	}
-	input, closeInput, err := openInput(file)
+	input, closeInput, err := openInputWithEnv(file, env)
 	if err != nil {
 		return fmt.Errorf("open fstab %q for verification: %w", file, err)
 	}
 	defer closeInput()
 	if capture != "" {
 		if unredacted {
-			fmt.Fprintln(os.Stderr, "Warning: unredacted capture includes sensitive identifiers, paths and credentials. Review before sharing.")
+			fmt.Fprintln(env.stderr, "Warning: unredacted capture includes sensitive identifiers, paths and credentials. Review before sharing.")
 		} else {
-			fmt.Fprintln(os.Stderr, "Capture redacts private values; review before sharing. Redaction can change validation findings.")
+			fmt.Fprintln(env.stderr, "Capture redacts private values; review before sharing. Redaction can change validation findings.")
 		}
 		result, err := txtar.CaptureReader(context.Background(), api, input, unredacted)
 		if err != nil {
 			return fmt.Errorf("capture failed: %w", err)
 		}
-		if err := writeCapture(capture, result.Archive); err != nil {
+		if err := writeCaptureWithEnv(capture, result.Archive, env); err != nil {
 			return err
 		}
 		if result.ValidationError != nil {
@@ -79,11 +84,17 @@ func verify(file, snapshot, capture string, static, unredacted bool, seen map[st
 // openInput borrows stdin only when explicitly selected. File ownership remains
 // with this helper, not with the generated I/O bindings.
 func openInput(path string) (io.Reader, func(), error) {
+	return openInputWithEnv(path, defaultRuntimeEnv())
+}
+
+func openInputWithEnv(path string, env runtimeEnv) (io.Reader, func(), error) {
 	if path == "-" {
-		if err := textinput.Check(os.Stdin); err != nil {
-			return nil, func() {}, fmt.Errorf("open stdin: %w", err)
+		if statter, ok := env.stdin.(interface{ Stat() (os.FileInfo, error) }); ok {
+			if err := textinput.Check(statter); err != nil {
+				return nil, func() {}, fmt.Errorf("open stdin: %w", err)
+			}
 		}
-		return os.Stdin, func() {}, nil
+		return env.stdin, func() {}, nil
 	}
 	f, err := textinput.Open(path)
 	if err != nil {
@@ -93,7 +104,11 @@ func openInput(path string) (io.Reader, func(), error) {
 }
 
 func verifySnapshot(path string) error {
-	input, closeInput, err := openInput(path)
+	return verifySnapshotWithEnv(path, defaultRuntimeEnv())
+}
+
+func verifySnapshotWithEnv(path string, env runtimeEnv) error {
+	input, closeInput, err := openInputWithEnv(path, env)
 	if err != nil {
 		return fmt.Errorf("open snapshot %q for verification: %w", path, err)
 	}
@@ -110,21 +125,25 @@ func verifySnapshot(path string) error {
 	if err != nil {
 		return fmt.Errorf("failed to setup replay environment: %w", err)
 	}
-	if _, err := fmt.Fprintln(os.Stdout, "Snapshot verification: missing observations remain unknown; only recorded host data is used."); err != nil {
+	if _, err := fmt.Fprintln(env.stdout, "Snapshot verification: missing observations remain unknown; only recorded host data is used."); err != nil {
 		return err
 	}
 	issues, err := editor.VerifyAndLintReaderTarget(bytes.NewReader(snapshot.Fstab), api, "/etc/fstab")
 	if err != nil {
 		return err
 	}
-	return Report(os.Stdout, issues)
+	return Report(env.stdout, issues)
 }
 
 // writeCapture deliberately bypasses ordinary generated io.Writer opening:
 // existing files and symlinks are rejected and private permissions are retained.
 func writeCapture(path string, data []byte) error {
+	return writeCaptureWithEnv(path, data, defaultRuntimeEnv())
+}
+
+func writeCaptureWithEnv(path string, data []byte, env runtimeEnv) error {
 	if path == "-" {
-		if _, err := os.Stdout.Write(data); err != nil {
+		if _, err := env.stdout.Write(data); err != nil {
 			return fmt.Errorf("write capture output to stdout: %w", err)
 		}
 		return nil

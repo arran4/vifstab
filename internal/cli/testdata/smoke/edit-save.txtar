@@ -1,0 +1,17 @@
+Executable regression: edit-save; verifies edited bytes, mode, backup archive, and cleanup.
+-- ARGS.json --
+["edit", "--backup-dir", "backup", "--systemd-reload", "auto"]
+-- FSTAB.txt --
+# original
+-- EDITOR_WRITE.txt --
+tmpfs /mnt tmpfs defaults 0 0
+-- STDOUT.txt --
+Saved successfully.
+-- EXPECTED_FSTAB.txt --
+tmpfs /mnt tmpfs defaults 0 0
+-- EXPECTED_MODE --
+0640
+-- BACKUP --
+present
+-- EDITOR --
+yes

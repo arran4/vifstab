@@ -1,0 +1,19 @@
+Executable regression: edit-fail; verifies unchanged source and absent backup when editor fails.
+-- ARGS.json --
+["edit", "--backup-dir", "backup"]
+-- FSTAB.txt --
+# original
+-- STDERR.txt --
+Error: edit failed: editor failed: exit status 19
+-- STATUS --
+1
+-- EXPECTED_FSTAB.txt --
+# original
+-- EXPECTED_MODE --
+0640
+-- BACKUP --
+absent
+-- EDITOR --
+yes
+-- EDITOR_EXIT --
+19
