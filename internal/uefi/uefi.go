@@ -3,6 +3,7 @@ package uefi
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"os"
@@ -187,28 +188,14 @@ func parseUUID(s string) ([]byte, error) {
 		return nil, fmt.Errorf("invalid UUID length")
 	}
 
-	b := make([]byte, 16)
-	var d1 uint32
-	var d2, d3 uint16
-	var d4_0, d4_1, d4_2, d4_3, d4_4, d4_5, d4_6, d4_7 uint8
-
-	_, err := fmt.Sscanf(s, "%08x%04x%04x%02x%02x%02x%02x%02x%02x%02x%02x",
-		&d1, &d2, &d3, &d4_0, &d4_1, &d4_2, &d4_3, &d4_4, &d4_5, &d4_6, &d4_7)
+	b, err := hex.DecodeString(s)
 	if err != nil {
 		return nil, err
 	}
-
-	binary.LittleEndian.PutUint32(b[0:4], d1)
-	binary.LittleEndian.PutUint16(b[4:6], d2)
-	binary.LittleEndian.PutUint16(b[6:8], d3)
-	b[8] = d4_0
-	b[9] = d4_1
-	b[10] = d4_2
-	b[11] = d4_3
-	b[12] = d4_4
-	b[13] = d4_5
-	b[14] = d4_6
-	b[15] = d4_7
+	// EFI GUIDs encode the first three fields in little-endian order.
+	binary.LittleEndian.PutUint32(b[0:4], binary.BigEndian.Uint32(b[0:4]))
+	binary.LittleEndian.PutUint16(b[4:6], binary.BigEndian.Uint16(b[4:6]))
+	binary.LittleEndian.PutUint16(b[6:8], binary.BigEndian.Uint16(b[6:8]))
 
 	return b, nil
 }
