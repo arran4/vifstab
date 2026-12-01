@@ -211,6 +211,12 @@ The modular rule families include structure, filesystem support, mount sources
 and targets, device identity/partition roles and filesystem-specific options.
 An accepted extension option is not necessarily semantically verified.
 
+Unknown `x-`, `X-` and `x-systemd.` mount options remain accepted with nonblocking
+unverified information. Known extension value shapes are checked; acceptance is
+not proof of helper or systemd behavior. See [extension validation](docs/EXTENSION-OPTIONS.md).
+
+Known `x-systemd.*` generator options receive offline shape and interaction checks. Version-dependent support remains unknown unless a target version was supplied. See [systemd option checks](docs/SYSTEMD-OPTIONS.md).
+
 Exit 0 indicates successful completion (including an explicit abort). Exit 1
 indicates blocking verification findings, usage errors or operational failures.
 Verification and replay use the same blocking-severity policy. Read the diagnostics: a save may already be installed when a later
