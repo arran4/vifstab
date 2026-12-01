@@ -1,0 +1,10 @@
+End-to-end diagram test on a malformed/truncated zero-filled image; fails cleanly without panic or modification.
+-- IMAGE.json --
+{
+  "disk_size": 512,
+  "table_type": "raw"
+}
+-- STDERR.txt --
+Error: diagram failed: unknown disk partition type
+-- STATUS --
+1
