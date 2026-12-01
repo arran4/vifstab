@@ -95,7 +95,8 @@ is used. Structural/option errors still block. Edit preflight is not implemented
 
 **verify --check-live-mounts** opts into live comparison between configured
 fstab options and active mounts observed via `/proc/self/mountinfo` (when
-correlated by mountpoint and source), ignoring benign kernel-added options. It
+correlated by mountpoint and source), ignoring benign kernel-added options, and
+checks mounted EFI System Partition FAT permissions. It
 cannot be combined with `--static`, `--snapshot`, or `--capture`.
 
 **verify --capture FILE** saves a bounded support archive from the same validation
