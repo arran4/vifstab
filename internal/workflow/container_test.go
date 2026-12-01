@@ -20,7 +20,7 @@ func TestContainerReleaseConfiguration(t *testing.T) {
 	}
 	config := read(".goreleaser.yaml")
 	tags := securitySections(config, 0)["dockers_v2"]
-	for _, required := range []string{"ghcr.io/arran4/vifstab", "linux/amd64", "linux/arm64", "THIRD_PARTY_NOTICES.md", "org.opencontainers.image.source"} {
+	for _, required := range []string{"ghcr.io/arran4/vifstab", "linux/amd64", "linux/arm64", "THIRD_PARTY_NOTICES.txt", "org.opencontainers.image.source"} {
 		if !strings.Contains(tags, required) {
 			t.Errorf("missing container configuration %s", required)
 		}

@@ -3,13 +3,10 @@
 `vifstab` verifies Linux fstab configurations and reports validity, safety,
 filesystem compatibility and configuration mistakes. It also provides an explicit
 visudo-inspired editing workflow, pure-Go RCS versioning and optional post-save
-systemd handling. This repository is in a **verification and expansion** stage,
-not a production-proven safety claim: validation cannot prevent every boot
-failure.
+systemd handling. This is work in progress: validation cannot prevent every boot
+failure, and editor save-safety limitations remain under review.
 
 ## Build and run
-
-For isolated testing without installing Go, see [Docker and Podman images](INSTALL.md#container-testing-docker-and-podman).
 
 The application targets Go 1.25. Use a patched Go toolchain when building binaries.
 
@@ -29,13 +26,22 @@ Missing observations are not proof of absence.
 Linux is the immediate platform. General Linux 7-series compatibility is a
 development goal, not a guarantee. BSD and other fstab dialects are future work.
 
+## Target Ownership and Permissions Verification
+
+During verification and editing, `vifstab` inspects the selected effective target (`--file`, following symlinks via `stat`) once per file—including empty fstab files—for ownership, mode bits, and Linux POSIX access ACLs (`system.posix_acl_access`):
+- A system target (`/etc/fstab`) triggers a warning if it is world-writable, owned by an unexpected non-root user, group-writable by a non-root group, or has ACL write access granted to non-root users.
+- Alternate user-specified fstab paths are warned if world-writable or if write ACLs expose write access to non-owners.
+- Secure configurations such as `0644` or `0600` root:root ownership produce no warnings.
+- Unavailable, unsupported, or unreadable metadata (including ACLs) remains unknown rather than emitting false positives, and `vifstab` never modifies permissions automatically.
+- Permission issues are reported at `warning` severity, which is blocking in `vifstab`: read-only verification exits non-zero, and `vifstab edit` prompts `(e)dit again, (c)ontinue and save anyway, (q)uit without saving`.
+
 ## Commands
 
 ```text
 vifstab
 vifstab verify [--file PATH|-] [--static] [--capture FILE|-] [--unredacted]
 vifstab verify --snapshot FILE|-
-vifstab edit [--file PATH] [--backup-dir DIR] [--systemd-reload MODE] [--metadata-policy MODE]
+vifstab edit [--file PATH] [--backup-dir DIR] [--metadata-policy MODE] [--systemd-reload MODE]
 vifstab format [--file PATH|-] [--in-place|-i] [--backup-dir DIR] [--metadata-policy MODE]
 vifstab diagram DEVICE
 vifstab uefi DEVICE MOUNTPOINT
@@ -63,17 +69,13 @@ Information does not block saving. `--backup-dir` overrides the default
 `$XDG_CACHE_HOME/vifstab` or the caller's user cache directory (normally
 `$HOME/.cache/vifstab`). If that directory cannot be determined, editing and
 in-place formatting require an explicit backup directory; there is no shared
-`/tmp` backup fallback. RCS histories are isolated by resolved target path.
+`/tmp` backup fallback. The current RCS history name is `<basename>,v`.
 
-Saves resolve symlinks to their regular target without replacing the symlink,
-detect concurrent external edits (refusing overwrite and preserving a `0600`
-recovery copy), and preserve ownership, permissions, special bits, and xattrs
-under `--metadata-policy`: `strict` (default, fails before rename if required
-metadata cannot be observed, applied, or reverified), `supported` (allows
-`ENOTSUP` xattrs while still requiring ownership and mode), and `best-effort`
-(applies supported metadata and emits warnings for unpreserved attributes).
-A post-rename error may leave the new content installed even though the command
-returns failure; inspect the diagnostic before retrying.
+Saving through a symlink preserves the link and replaces its resolved regular-file target. Detected stale edits refuse replacement and retain an edited recovery copy. Metadata preservation defaults to `strict`; `--metadata-policy supported` permits unavailable xattr support, while `best-effort` reports metadata that could not be preserved. The flag applies to `edit` and `format --in-place`, not read-only formatting. RCS archive naming and recoverability remain under review. See [save behaviour](docs/SAVE-SAFETY.md).
+The save path uses a same-directory temporary file, file sync, atomic rename and
+directory sync. A post-rename error may leave the new content installed even
+though the command returns failure; inspect the diagnostic before retrying.
+Do not treat this experimental editor as a production-safe replacement workflow.
 
 `--systemd-reload=warn` (default) prints a stale-unit diagnostic after saving the
 real `/etc/fstab` when systemd is active. `never` disables this handling. Explicit
@@ -99,33 +101,17 @@ cat ./fstab | vifstab format
 vifstab format --file ./fstab --in-place --backup-dir ./backups
 ```
 
-`--in-place` (also `-i`) uses the atomic save/RCS path and requires file input.
-`--metadata-policy` (`strict|supported|best-effort`, default `strict`) applies to
-`--in-place` saves and is rejected on read-only `format`. In-place formatting
-never automatically reloads systemd and conservatively warns for `/etc/fstab`.
-
-### Target Ownership and Permissions Verification
-
-During verification and editing, `vifstab` inspects the selected effective target
-(`--file`, following symlinks via `stat`) once per file—including empty fstab
-files—for ownership, mode bits, and Linux POSIX access ACLs (`system.posix_acl_access`):
-- A system target (`/etc/fstab`) triggers a warning if it is world-writable,
-  owned by an unexpected non-root user, group-writable by a non-root group, or
-  has ACL write access granted to non-root users.
-- Alternate user-specified fstab paths are warned if world-writable or if write
-  ACLs expose write access to non-owners.
-- Secure configurations (`0644` or `0600` root:root) produce no warnings.
-- Unavailable, unsupported, or unreadable metadata remains unknown rather than
-  emitting false positives, and `vifstab` never modifies permissions automatically.
-- Permission issues use `warning` severity, which is blocking: verification
-  exits non-zero, and `vifstab edit` prompts to re-edit, override, or abort.
+`--in-place` (also `-i`) uses the existing atomic save/RCS path and requires file
+input. It shares the editor's known save limitations. It never automatically
+reloads systemd and conservatively warns for `/etc/fstab`.
 
 ### Diagrams and experimental UEFI correlation
 
-`diagram DEVICE` renders an ASCII partition-table diagram from kernel metadata
-interfaces without opening live block devices; disk-image file inputs are
-guarded by stable descriptors. It is not a general filesystem-stack or
-mount-state inspector.
+`diagram DEVICE` currently renders an ASCII partition-table diagram; it is not
+a general filesystem-stack or mount-state inspector. Its existing disk-image
+fixtures are tested offline. Block-device diagrams use canonical kernel/udev metadata without opening
+block-device contents. Regular image files retain read-only GPT/MBR parsing
+through a checked regular-file descriptor. Unknown space is not proof of free space.
 
 `uefi DEVICE MOUNTPOINT` is an explicit experimental live report, retained while
 its integration into verification is assessed. It uses the canonical device
@@ -225,6 +211,12 @@ The modular rule families include structure, filesystem support, mount sources
 and targets, device identity/partition roles and filesystem-specific options.
 An accepted extension option is not necessarily semantically verified.
 
+Unknown `x-`, `X-` and `x-systemd.` mount options remain accepted with nonblocking
+unverified information. Known extension value shapes are checked; acceptance is
+not proof of helper or systemd behavior. See [extension validation](docs/EXTENSION-OPTIONS.md).
+
+Known `x-systemd.*` generator options receive offline shape and interaction checks. Version-dependent support remains unknown unless a target version was supplied. See [systemd option checks](docs/SYSTEMD-OPTIONS.md).
+
 Exit 0 indicates successful completion (including an explicit abort). Exit 1
 indicates blocking verification findings, usage errors or operational failures.
 Verification and replay use the same blocking-severity policy. Read the diagnostics: a save may already be installed when a later
@@ -235,6 +227,9 @@ kernel of 7.3 or newer. Unknown kernel versions do not trigger it. The precise
 removal kernel is not confirmed; a calendar date is not proof of unsupported
 syntax. `data=ordered` has different integrity guarantees and is not silently
 substituted.
+
+Repeated mount-option values are preserved for cross-option checks; see
+[the validation API and its limits](docs/MOUNT-OPTIONS.md).
 
 ## Development and regression cases
 
@@ -279,4 +274,4 @@ platform limits. Generated verification, static input, capture and replay share 
 
 ### User and group observations
 
-Numeric UID/GID mount options must be between `0` and `4294967294`; an option's explicitly supported enum values remain separate. A valid matching local passwd/group record can establish presence. Missing, unreadable, malformed or unmatched local files cannot establish global absence because NSS may use other sources. These unavailable observations produce informational diagnostics. Explicit provider/cache observations can still establish absence. See [account observation limits](docs/ACCOUNT-OBSERVATIONS.md).
+Numeric UID/GID options use the source filesystem's supported ID range and enum values. A matching local passwd/group record can establish presence; unavailable or unmatched local data leaves availability unknown because NSS may use other sources. Explicit provider/cache observations can establish absence. See [account observations](docs/ACCOUNT-OBSERVATIONS.md).

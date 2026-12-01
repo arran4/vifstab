@@ -28,9 +28,7 @@ archives:
         info: {owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}'}
       - src: README.md
         info: {owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}'}
-      - src: INSTALL.md
-        info: {owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}'}
-      - src: THIRD_PARTY_NOTICES.md
+      - src: THIRD_PARTY_NOTICES.txt
         info: {owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}'}
 
 # A real prerelease is both a GitHub prerelease and a version-tagged OCI image.
@@ -45,7 +43,7 @@ dockers_v2:
       - '{{ if .IsSnapshot }}snapshot{{ else }}{{ .Tag }}{{ end }}'
       - '{{ if and (not .IsSnapshot) (not .Prerelease) }}latest{{ end }}'
     platforms: [linux/amd64, linux/arm64]
-    extra_files: [LICENSE, THIRD_PARTY_NOTICES.md]
+    extra_files: [LICENSE, THIRD_PARTY_NOTICES.txt]
     labels:
       org.opencontainers.image.title: vifstab
       org.opencontainers.image.description: Linux fstab verification and formatting

@@ -26,7 +26,7 @@ for arch in amd64 arm64; do
   cid=$(docker create --platform "linux/$arch" --pull never "$image" --help)
   docker cp "$cid:/usr/local/bin/vifstab" "$tmp/$arch-vifstab"
   cmp "${binaries[0]}" "$tmp/$arch-vifstab"
-  for notice in LICENSE THIRD_PARTY_NOTICES.md; do
+  for notice in LICENSE THIRD_PARTY_NOTICES.txt; do
     docker cp "$cid:/usr/share/doc/vifstab/$notice" "$tmp/$notice"
     cmp "$notice" "$tmp/$notice"
   done
