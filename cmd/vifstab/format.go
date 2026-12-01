@@ -74,8 +74,8 @@ func (c *Format) Execute(args []string) (err error) {
 	fs.StringVar(&c.backupDir, "backupDir", c.backupDir, "RCS directory for in-place formatting.")
 	fs.StringVar(&c.backupDir, "backup-dir", c.backupDir, "RCS directory for in-place formatting.")
 
-	fs.StringVar(&c.metadataPolicy, "metadataPolicy", c.metadataPolicy, "Metadata preservation policy for in-place saves: strict, supported or best-effort.")
-	fs.StringVar(&c.metadataPolicy, "metadata-policy", c.metadataPolicy, "Metadata preservation policy for in-place saves: strict, supported or best-effort.")
+	fs.StringVar(&c.metadataPolicy, "metadataPolicy", c.metadataPolicy, "Metadata preservation policy for in-place saves: best-effort or none.")
+	fs.StringVar(&c.metadataPolicy, "metadata-policy", c.metadataPolicy, "Metadata preservation policy for in-place saves: best-effort or none.")
 
 	remainingArgs, dashDashSeen, err = parseGoFlags(fs, args, c.commandPath())
 	if err != nil {
@@ -163,7 +163,7 @@ func (c *RootCmd) NewFormat() *Format {
 
 	set.StringVar(&v.backupDir, "backup-dir", "", "RCS directory for in-place formatting.")
 
-	set.StringVar(&v.metadataPolicy, "metadata-policy", "strict", "Metadata preservation policy for in-place saves: strict, supported or best-effort.")
+	set.StringVar(&v.metadataPolicy, "metadata-policy", "best-effort", "Metadata preservation policy for in-place saves: best-effort or none.")
 	set.Usage = v.Usage
 
 	v.CommandAction = func(c *Format) error {

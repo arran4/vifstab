@@ -8,18 +8,23 @@ rely on it as your only backup.
 The editor runs with your credentials on a temporary copy, then checks the
 configuration. Saving replaces the resolved regular-file target with a
 same-directory temporary file; existing symbolic links are retained.
-Broken links, loops and nonregular targets are rejected. The editor checks
-source identity and contents for changes before replacement. A detected
-conflict refuses the save and attempts to retain the edited copy. These checks
-are optimistic, not a lock or guarantee against concurrent writers. In-place
-formatting does not yet have equivalent source drift detection.
+Broken links, loops and nonregular targets are rejected. Both interactive edits
+and `format --in-place` snapshot source identity, basic mode/ownership and
+content before replacement. A detected conflict refuses the save; `format
+--in-place` leaves the source untouched without a recovery copy, while
+interactive edits let you print your changes, view a diff, retain a private
+recovery copy or quit. These checks are optimistic, not a lock or guarantee
+against concurrent writers.
 
-Current saves attempt to preserve ownership, permission bits, ACLs and
-extended attributes. The current default is strict; supported and best-effort
-are available with --metadata-policy. Platform and filesystem support differ,
-and this is not a guarantee that all metadata is preserved. The policy is
-under review: best-effort preservation and clear documentation are planned.
-Verification reports observed unsafe permissions; it does not repair them.
+By default (`--metadata-policy=best-effort`), saves preserve file mode, special
+bits and existing ownership where practical without unnecessary `chown` calls,
+and copy supported POSIX ACLs and safe extended attributes while avoiding
+content-bound integrity attributes (such as IMA/EVM digests or capabilities)
+and keeping inherited security labels intact. Pass `--metadata-policy=none` to
+skip metadata preservation. Platform and filesystem capabilities differ;
+unsupported features are not guaranteed, and detected preservation failures or
+observed insecure permissions are reported as warnings rather than silently
+repaired.
 
 After replacement, a directory-sync, RCS or reload failure may mean the new
 file is already installed. Read the error and inspect the destination before

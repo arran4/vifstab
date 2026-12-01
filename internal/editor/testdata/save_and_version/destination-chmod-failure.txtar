@@ -5,10 +5,12 @@ new fstab content
 -- fault/destination.temp.chmod --
 chmod failure
 -- expected/Saved --
-false
+true
 -- expected/VersioningEnabled --
 false
 -- expected/Versioned --
 false
--- expected/Err --
-failed to chmod temporary destination file: chmod failure
+-- expected/etc/fstab --
+new fstab content
+-- expected/Warning --
+failed to preserve destination mode

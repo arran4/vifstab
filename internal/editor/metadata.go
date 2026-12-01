@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 	"syscall"
 
 	"github.com/arran4/vifstab/internal/config"
@@ -56,6 +57,19 @@ func isXattrUnsupported(err error) bool {
 	return errors.Is(err, syscall.ENOTSUP) || errors.Is(err, syscall.EOPNOTSUPP)
 }
 
+func shouldCopyXattr(name string) bool {
+	// Skip content-bound integrity/capability attributes rather than blindly
+	// copying stale hashes or capabilities onto a newly written file.
+	switch name {
+	case "security.ima", "security.evm", "security.capability", "security.fsverity":
+		return false
+	}
+	if strings.HasPrefix(name, "security.ima.") || strings.HasPrefix(name, "security.evm.") {
+		return false
+	}
+	return true
+}
+
 func extractTargetMetadata(path string, info os.FileInfo, fsLayer FS) TargetMetadata {
 	meta := TargetMetadata{
 		Mode: info.Mode(),
@@ -81,6 +95,9 @@ func extractTargetMetadata(path string, info os.FileInfo, fsLayer FS) TargetMeta
 			if len(attrs) > 0 {
 				meta.Xattrs = make(map[string][]byte, len(attrs))
 				for _, attr := range attrs {
+					if !shouldCopyXattr(attr) {
+						continue
+					}
 					val, err := xh.Getxattr(path, attr)
 					if err != nil {
 						meta.XattrErr = fmt.Errorf("failed to read extended attribute %q on %q: %w", attr, path, err)
@@ -94,55 +111,39 @@ func extractTargetMetadata(path string, info os.FileInfo, fsLayer FS) TargetMeta
 	return meta
 }
 
-func policyFailure(policy config.MetadataPolicy, msg string) (string, error) {
-	if policy == config.MetadataPolicyBestEffort {
-		return msg, nil
-	}
-	if policy == config.MetadataPolicyStrict {
-		return "", fmt.Errorf("%s (strict policy refuses replacement; edited content preserved; use --metadata-policy=supported or best-effort to override)", msg)
-	}
-	return "", errors.New(msg)
-}
-
 func applyAndVerifyMetadata(tmpPath string, tmpDest TempFile, meta TargetMetadata, policy config.MetadataPolicy, fsLayer FS) ([]string, error) {
 	if policy == "" {
-		policy = config.MetadataPolicyStrict
+		policy = config.MetadataPolicyBestEffort
 	}
-	var warnings []string
-	recordIssue := func(msg string) error {
-		w, err := policyFailure(policy, msg)
-		if err != nil {
-			return err
-		}
-		if w != "" {
-			warnings = append(warnings, w)
-		}
-		return nil
+	if policy == config.MetadataPolicyNone {
+		return nil, nil
+	}
+	if policy != config.MetadataPolicyBestEffort {
+		return nil, fmt.Errorf("invalid metadata policy %q; expected best-effort or none", policy)
 	}
 
-	// 1. Ownership (UID/GID)
-	if !meta.HasUID || !meta.HasGID {
-		if policy == config.MetadataPolicyStrict {
-			return nil, fmt.Errorf("cannot observe destination ownership (UID/GID) (strict policy refuses replacement; edited content preserved; use --metadata-policy=supported or best-effort to override)")
-		}
-		warnings = append(warnings, "destination ownership (UID/GID) unavailable from provider; ownership cannot be verified")
-	} else {
-		var chownErr error
-		chownSupported := false
-		if tfc, ok := tmpDest.(TempFileChowner); ok {
-			chownSupported = true
-			chownErr = tfc.Chown(meta.UID, meta.GID)
-		} else if ch, ok := fsLayer.(Chowner); ok {
-			chownSupported = true
-			chownErr = ch.Chown(tmpPath, meta.UID, meta.GID)
-		}
-		if !chownSupported {
-			if err := recordIssue("ownership preservation provider unavailable"); err != nil {
-				return nil, err
+	var warnings []string
+
+	// 1. Ownership (UID/GID) — skip unnecessary chown if already matching.
+	if meta.HasUID && meta.HasGID {
+		needChown := true
+		if curInfo, statErr := fsLayer.Stat(tmpPath); statErr == nil {
+			if curUID, curGID, hasCur := extractUIDGID(curInfo); hasCur && curUID == meta.UID && curGID == meta.GID {
+				needChown = false
 			}
-		} else if chownErr != nil {
-			if err := recordIssue(fmt.Sprintf("failed to preserve destination ownership (%d:%d): %v", meta.UID, meta.GID, chownErr)); err != nil {
-				return nil, err
+		}
+		if needChown {
+			var chownErr error
+			chownSupported := false
+			if tfc, ok := tmpDest.(TempFileChowner); ok {
+				chownSupported = true
+				chownErr = tfc.Chown(meta.UID, meta.GID)
+			} else if ch, ok := fsLayer.(Chowner); ok {
+				chownSupported = true
+				chownErr = ch.Chown(tmpPath, meta.UID, meta.GID)
+			}
+			if chownSupported && chownErr != nil {
+				warnings = append(warnings, fmt.Sprintf("failed to preserve destination ownership (%d:%d): %v", meta.UID, meta.GID, chownErr))
 			}
 		}
 	}
@@ -159,144 +160,69 @@ func applyAndVerifyMetadata(tmpPath string, tmpDest TempFile, meta TargetMetadat
 		targetMode |= os.ModeSticky
 	}
 	if chmodErr := tmpDest.Chmod(targetMode); chmodErr != nil {
-		if err := recordIssue(fmt.Sprintf("failed to chmod temporary destination file: %v", chmodErr)); err != nil {
-			return nil, err
-		}
+		warnings = append(warnings, fmt.Sprintf("failed to preserve destination mode (%04o): %v", targetMode, chmodErr))
 	}
 
-	// 3. Extended attributes / ACLs / Security labels
-	if !meta.HasXattrProvider {
-		if policy == config.MetadataPolicyStrict {
-			return nil, fmt.Errorf("extended attribute/ACL/security-label provider unavailable (strict policy refuses replacement; edited content preserved; use --metadata-policy=supported or best-effort to override)")
-		}
-		warnings = append(warnings, "extended attribute/ACL/security-label provider unavailable; xattrs/ACLs/security labels not preserved")
-	} else if meta.XattrErr != nil {
-		if err := recordIssue(meta.XattrErr.Error()); err != nil {
-			return nil, err
-		}
-	} else if meta.XattrsUnsupported {
-		if policy == config.MetadataPolicyStrict {
-			return nil, fmt.Errorf("filesystem does not support extended attributes/ACLs/security labels (strict policy refuses replacement; edited content preserved; use --metadata-policy=supported or best-effort to override)")
-		}
-		warnings = append(warnings, fmt.Sprintf("filesystem does not support extended attributes/ACLs/security labels; continuing under %s policy", policy))
-	} else if meta.XattrsObserved {
+	// 3. Best-effort copy of supported extended attributes / ACLs (without stripping inherited security labels)
+	copiedXattrs := make(map[string][]byte)
+	if meta.XattrErr != nil {
+		warnings = append(warnings, meta.XattrErr.Error())
+	} else if meta.HasXattrProvider && meta.XattrsObserved && !meta.XattrsUnsupported && len(meta.Xattrs) > 0 {
 		xh := fsLayer.(XattrHandler)
-		if len(meta.Xattrs) > 0 {
-			keys := make([]string, 0, len(meta.Xattrs))
-			for k := range meta.Xattrs {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			for _, attr := range keys {
-				if err := xh.Setxattr(tmpPath, attr, meta.Xattrs[attr]); err != nil {
-					if rErr := recordIssue(fmt.Sprintf("failed to preserve extended attribute %q: %v", attr, err)); rErr != nil {
-						return nil, rErr
-					}
-				}
-			}
+		keys := make([]string, 0, len(meta.Xattrs))
+		for k := range meta.Xattrs {
+			keys = append(keys, k)
 		}
-
-		// Clean up any inherited destination xattrs not present on source
-		if tmpAttrs, err := xh.Listxattr(tmpPath); err == nil {
-			for _, attr := range tmpAttrs {
-				if _, expected := meta.Xattrs[attr]; !expected {
-					if xr, ok := fsLayer.(XattrRemover); ok {
-						if rmErr := xr.Removexattr(tmpPath, attr); rmErr != nil {
-							if rErr := recordIssue(fmt.Sprintf("failed to remove inherited extended attribute %q from temporary destination: %v", attr, rmErr)); rErr != nil {
-								return nil, rErr
-							}
-						}
-					} else {
-						if rErr := recordIssue(fmt.Sprintf("temporary destination has inherited extended attribute %q not present on source and removal is unsupported", attr)); rErr != nil {
-							return nil, rErr
-						}
-					}
+		sort.Strings(keys)
+		for _, attr := range keys {
+			if err := xh.Setxattr(tmpPath, attr, meta.Xattrs[attr]); err != nil {
+				if !isXattrUnsupported(err) {
+					warnings = append(warnings, fmt.Sprintf("failed to preserve extended attribute %q: %v", attr, err))
 				}
+				continue
 			}
-		} else if !isXattrUnsupported(err) {
-			if rErr := recordIssue(fmt.Sprintf("failed to list temporary destination extended attributes for cleanup: %v", err)); rErr != nil {
-				return nil, rErr
-			}
+			copiedXattrs[attr] = meta.Xattrs[attr]
 		}
 	}
 
-	// 4. Independent Reverification
+	// 4. Independent Reverification of observed/copied metadata
 	tmpInfo, err := fsLayer.Stat(tmpPath)
 	if err != nil {
-		if rErr := recordIssue(fmt.Sprintf("failed to re-stat temporary destination file for metadata verification: %v", err)); rErr != nil {
-			return nil, rErr
-		}
+		warnings = append(warnings, fmt.Sprintf("failed to verify temporary destination metadata: %v", err))
 		return warnings, nil
 	}
 
 	if tmpInfo.Mode().Perm() != meta.Mode.Perm() {
-		if rErr := recordIssue(fmt.Sprintf("destination mode reverification failed: got %04o, want %04o", tmpInfo.Mode().Perm(), meta.Mode.Perm())); rErr != nil {
-			return nil, rErr
-		}
+		warnings = append(warnings, fmt.Sprintf("destination mode preservation mismatch: got %04o, want %04o", tmpInfo.Mode().Perm(), meta.Mode.Perm()))
 	}
 
 	origSpecial := meta.Mode & (os.ModeSetuid | os.ModeSetgid | os.ModeSticky)
 	gotSpecial := tmpInfo.Mode() & (os.ModeSetuid | os.ModeSetgid | os.ModeSticky)
 	if origSpecial != gotSpecial {
-		if rErr := recordIssue(fmt.Sprintf("destination special mode bits dropped: got %v, want %v", gotSpecial, origSpecial)); rErr != nil {
-			return nil, rErr
-		}
+		warnings = append(warnings, fmt.Sprintf("destination special mode bits dropped: got %v, want %v", gotSpecial, origSpecial))
 	}
 
 	if meta.HasUID && meta.HasGID {
-		gotUID, gotGID, hasGot := extractUIDGID(tmpInfo)
-		if !hasGot {
-			if rErr := recordIssue("destination ownership reverification unavailable on temporary file"); rErr != nil {
-				return nil, rErr
-			}
-		} else if gotUID != meta.UID || gotGID != meta.GID {
-			if rErr := recordIssue(fmt.Sprintf("destination ownership reverification failed: got %d:%d, want %d:%d", gotUID, gotGID, meta.UID, meta.GID)); rErr != nil {
-				return nil, rErr
-			}
+		if gotUID, gotGID, hasGot := extractUIDGID(tmpInfo); hasGot && (gotUID != meta.UID || gotGID != meta.GID) {
+			warnings = append(warnings, fmt.Sprintf("destination ownership preservation mismatch: got %d:%d, want %d:%d", gotUID, gotGID, meta.UID, meta.GID))
 		}
 	}
 
-	if meta.HasXattrProvider && meta.XattrsObserved && meta.XattrErr == nil && !meta.XattrsUnsupported {
+	if len(copiedXattrs) > 0 {
 		xh := fsLayer.(XattrHandler)
-		gotAttrs, listErr := xh.Listxattr(tmpPath)
-		if listErr != nil {
-			if rErr := recordIssue(fmt.Sprintf("extended attribute reverification list failed: %v", listErr)); rErr != nil {
-				return nil, rErr
+		keys := make([]string, 0, len(copiedXattrs))
+		for k := range copiedXattrs {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			gotVal, getErr := xh.Getxattr(tmpPath, k)
+			if getErr != nil {
+				warnings = append(warnings, fmt.Sprintf("extended attribute verification failed for %q: %v", k, getErr))
+				continue
 			}
-		} else {
-			gotSet := make(map[string]struct{}, len(gotAttrs))
-			for _, a := range gotAttrs {
-				gotSet[a] = struct{}{}
-				if _, expected := meta.Xattrs[a]; !expected {
-					if rErr := recordIssue(fmt.Sprintf("extended attribute reverification found unexpected attribute %q", a)); rErr != nil {
-						return nil, rErr
-					}
-				}
-			}
-			keys := make([]string, 0, len(meta.Xattrs))
-			for k := range meta.Xattrs {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			for _, k := range keys {
-				if _, ok := gotSet[k]; !ok {
-					if rErr := recordIssue(fmt.Sprintf("extended attribute reverification missing %q", k)); rErr != nil {
-						return nil, rErr
-					}
-					continue
-				}
-				gotVal, getErr := xh.Getxattr(tmpPath, k)
-				if getErr != nil {
-					if rErr := recordIssue(fmt.Sprintf("extended attribute reverification read failed for %q: %v", k, getErr)); rErr != nil {
-						return nil, rErr
-					}
-					continue
-				}
-				if !bytes.Equal(gotVal, meta.Xattrs[k]) {
-					if rErr := recordIssue(fmt.Sprintf("extended attribute reverification value mismatch for %q", k)); rErr != nil {
-						return nil, rErr
-					}
-				}
+			if !bytes.Equal(gotVal, copiedXattrs[k]) {
+				warnings = append(warnings, fmt.Sprintf("extended attribute verification value mismatch for %q", k))
 			}
 		}
 	}
