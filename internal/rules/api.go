@@ -69,29 +69,6 @@ type API interface {
 	ResolveDevicePath(dev string) string
 }
 
-// FileInfoProvider is an optional interface implemented by API providers that
-// can observe target fstab file metadata (ownership, permissions, ACLs).
-type FileInfoProvider interface {
-	GetFileInfo(path string) (FileInfoResult, error)
-}
-
-// GetFileInfo returns target file metadata from api when it implements
-// FileInfoProvider, or Unknown otherwise.
-func GetFileInfo(api API, path string) (FileInfoResult, error) {
-	if p, ok := api.(FileInfoProvider); ok {
-		return p.GetFileInfo(path)
-	}
-	return FileInfoResult{State: Unknown}, nil
-}
-
-type FileInfoResult struct {
-	State       ExistState
-	Mode        fs.FileMode
-	UID         *int
-	GID         *int
-	HasWriteACL *bool
-}
-
 // FilesystemSupportProvider reports kernel filesystem support. A missing provider
 // or an error means unknown, rather than an empty list of supported filesystems.
 type FilesystemSupportProvider interface {
@@ -165,6 +142,29 @@ func (c *CacheFS) GetSupportedFilesystems() (map[string]bool, error) {
 		return nil, err
 	}
 	return parseFilesystems(f)
+}
+
+// FileInfoProvider is an optional interface implemented by API providers that
+// can observe target fstab file metadata (ownership, permissions, ACLs).
+type FileInfoProvider interface {
+	GetFileInfo(path string) (FileInfoResult, error)
+}
+
+// GetFileInfo returns target file metadata from api when it implements
+// FileInfoProvider, or Unknown otherwise.
+func GetFileInfo(api API, path string) (FileInfoResult, error) {
+	if p, ok := api.(FileInfoProvider); ok {
+		return p.GetFileInfo(path)
+	}
+	return FileInfoResult{State: Unknown}, nil
+}
+
+type FileInfoResult struct {
+	State       ExistState
+	Mode        fs.FileMode
+	UID         *int
+	GID         *int
+	HasWriteACL *bool
 }
 
 // OSProvider abstracts operating system operations to allow mocking

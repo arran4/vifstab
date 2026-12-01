@@ -1,0 +1,8 @@
+Executable regression: identify missing input and operation.
+-- args.json --
+["verify","--snapshot","missing"]
+-- fstab --
+-- status --
+1
+-- stderr --
+Error: verify failed: open snapshot "missing" for verification: open text input metadata missing: no such file or directory
