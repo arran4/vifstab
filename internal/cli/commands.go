@@ -2,7 +2,6 @@
 package cli
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -168,6 +167,14 @@ func Format(file string, inPlace bool, backupDir, metadataPolicy string, seen ma
 	if useStdin && inPlace {
 		return fmt.Errorf("cannot use --in-place when reading from standard input")
 	}
+	if inPlace {
+		cfg, err := writingConfig(file, backupDir)
+		if err != nil {
+			return err
+		}
+		cfg.MetadataPolicy = policy
+		return applicationError(editor.FormatInPlace(cfg, editor.DefaultDependencies(), format.Format))
+	}
 	var input io.Reader = os.Stdin
 	if useStdin {
 		if err := textinput.Check(os.Stdin); err != nil {
@@ -181,19 +188,7 @@ func Format(file string, inPlace bool, backupDir, metadataPolicy string, seen ma
 		defer func() { _ = f.Close() }()
 		input = f
 	}
-	if !inPlace {
-		return format.Format(input, os.Stdout)
-	}
-	var formatted bytes.Buffer
-	if err := format.Format(input, &formatted); err != nil {
-		return fmt.Errorf("format failed: %w", err)
-	}
-	cfg, err := writingConfig(file, backupDir)
-	if err != nil {
-		return err
-	}
-	cfg.MetadataPolicy = policy
-	return applicationError(editor.SaveWithoutValidation(cfg, formatted.Bytes(), editor.DefaultDependencies()))
+	return format.Format(input, os.Stdout)
 }
 
 func stdinIsPiped(input interface{ Stat() (os.FileInfo, error) }) (bool, error) {
