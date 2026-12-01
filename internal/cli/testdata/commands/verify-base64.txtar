@@ -1,0 +1,11 @@
+Stream encoding (.base64) round trip through direct CLI verification.
+-- ARGS.json --
+["verify", "--static", "--file", "-"]
+-- STDIN.base64 --
+YmFkCg==
+-- STDOUT.txt --
+Static verification: live observations are unchecked/unknown.
+Validation issues found:
+ - [error] Line 1 has less than 6 fields (Line: bad)
+-- STATUS --
+1

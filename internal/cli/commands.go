@@ -21,6 +21,50 @@ import (
 	"github.com/cpuguy83/go-md2man/v2/md2man"
 )
 
+type runtimeEnv struct {
+	stdin       io.Reader
+	stdout      io.Writer
+	stderr      io.Writer
+	api         rules.API
+	editorDeps  editor.Dependencies
+	stdinPiped  bool
+	pipedSet    bool
+	efiProvider uefi.EFIProvider
+}
+
+func defaultRuntimeEnv() runtimeEnv {
+	return runtimeEnv{
+		stdin:       os.Stdin,
+		stdout:      os.Stdout,
+		stderr:      os.Stderr,
+		api:         rules.ActualFS{},
+		editorDeps:  editor.DefaultDependencies(),
+		efiProvider: uefi.ActualEFIProvider{},
+	}
+}
+
+func (e runtimeEnv) withDefaults() runtimeEnv {
+	if e.stdin == nil {
+		e.stdin = os.Stdin
+	}
+	if e.stdout == nil {
+		e.stdout = os.Stdout
+	}
+	if e.stderr == nil {
+		e.stderr = os.Stderr
+	}
+	if e.api == nil {
+		e.api = rules.ActualFS{}
+	}
+	if e.editorDeps.FS == nil {
+		e.editorDeps.FS = editor.DefaultFS
+	}
+	if e.efiProvider == nil {
+		e.efiProvider = uefi.ActualEFIProvider{}
+	}
+	return e
+}
+
 // Verify is a subcommand `vifstab verify` -- Verify fstab read-only with the caller's credentials.
 //
 // Flags:
@@ -33,14 +77,17 @@ import (
 //	seen: (flag presence) Explicitly supplied flags.
 //	operands: ... No positional operands are accepted.
 func Verify(file string, snapshot string, capture string, static bool, unredacted bool, seen map[string]bool, operands ...string) error {
+	return verifyCmdWithEnv(file, snapshot, capture, static, unredacted, seen, defaultRuntimeEnv(), operands...)
+}
+
+func verifyCmdWithEnv(file string, snapshot string, capture string, static bool, unredacted bool, seen map[string]bool, env runtimeEnv, operands ...string) error {
 	if !seen["file"] {
 		file = vifstab.DefaultFile
 	}
 	if err := noOperands("vifstab verify", operands); err != nil {
 		return err
 	}
-	return verify(file, snapshot, capture, static, unredacted, seen)
-
+	return verifyWithEnv(file, snapshot, capture, static, unredacted, seen, env)
 }
 
 // Report prints verification findings and applies the shared blocking-severity policy.
@@ -85,6 +132,11 @@ func Report(w io.Writer, issues []rules.ValidationIssue) error {
 //	seen: (flag presence) Explicitly supplied flags.
 //	operands: ... No positional operands are accepted.
 func Edit(file, backupDir, systemdReload, metadataPolicy string, seen map[string]bool, operands ...string) error {
+	return editCmdWithEnv(file, backupDir, systemdReload, metadataPolicy, seen, defaultRuntimeEnv(), operands...)
+}
+
+func editCmdWithEnv(file, backupDir, systemdReload, metadataPolicy string, seen map[string]bool, env runtimeEnv, operands ...string) error {
+	env = env.withDefaults()
 	if !seen["file"] {
 		file = vifstab.DefaultFile
 	}
@@ -107,7 +159,7 @@ func Edit(file, backupDir, systemdReload, metadataPolicy string, seen map[string
 	}
 	cfg.SystemdReload = mode
 	cfg.MetadataPolicy = policy
-	return applicationError(editor.EditAndLint(cfg, rules.ActualFS{}, editor.DefaultDependencies()))
+	return applicationError(editor.EditAndLint(cfg, env.api, env.editorDeps))
 }
 
 func parseMetadataPolicy(val string) (config.MetadataPolicy, error) {
@@ -140,6 +192,11 @@ func writingConfig(file, backupDir string) (config.Config, error) {
 //	seen: (flag presence) Explicitly supplied flags.
 //	operands: ... No positional operands are accepted.
 func Format(file string, inPlace bool, backupDir, metadataPolicy string, seen map[string]bool, operands ...string) error {
+	return formatCmdWithEnv(file, inPlace, backupDir, metadataPolicy, seen, defaultRuntimeEnv(), operands...)
+}
+
+func formatCmdWithEnv(file string, inPlace bool, backupDir, metadataPolicy string, seen map[string]bool, env runtimeEnv, operands ...string) error {
+	env = env.withDefaults()
 	if !seen["file"] {
 		file = vifstab.DefaultFile
 	}
@@ -159,19 +216,29 @@ func Format(file string, inPlace bool, backupDir, metadataPolicy string, seen ma
 	}
 	useStdin := file == "-"
 	if !seen["file"] {
-		var err error
-		useStdin, err = stdinIsPiped(os.Stdin)
-		if err != nil {
-			return err
+		if env.pipedSet {
+			useStdin = env.stdinPiped
+		} else {
+			statter, ok := env.stdin.(interface{ Stat() (os.FileInfo, error) })
+			if !ok {
+				return fmt.Errorf("failed to inspect standard input: unsupported reader")
+			}
+			var err error
+			useStdin, err = stdinIsPiped(statter)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if useStdin && inPlace {
 		return fmt.Errorf("cannot use --in-place when reading from standard input")
 	}
-	var input io.Reader = os.Stdin
+	input := env.stdin
 	if useStdin {
-		if err := textinput.Check(os.Stdin); err != nil {
-			return err
+		if statter, ok := env.stdin.(interface{ Stat() (os.FileInfo, error) }); ok {
+			if err := textinput.Check(statter); err != nil {
+				return err
+			}
 		}
 	} else {
 		f, err := textinput.Open(file)
@@ -182,7 +249,7 @@ func Format(file string, inPlace bool, backupDir, metadataPolicy string, seen ma
 		input = f
 	}
 	if !inPlace {
-		return format.Format(input, os.Stdout)
+		return format.Format(input, env.stdout)
 	}
 	var formatted bytes.Buffer
 	if err := format.Format(input, &formatted); err != nil {
@@ -193,7 +260,7 @@ func Format(file string, inPlace bool, backupDir, metadataPolicy string, seen ma
 		return err
 	}
 	cfg.MetadataPolicy = policy
-	return applicationError(editor.SaveWithoutValidation(cfg, formatted.Bytes(), editor.DefaultDependencies()))
+	return applicationError(editor.SaveWithoutValidation(cfg, formatted.Bytes(), env.editorDeps))
 }
 
 func stdinIsPiped(input interface{ Stat() (os.FileInfo, error) }) (bool, error) {
@@ -209,7 +276,14 @@ func stdinIsPiped(input interface{ Stat() (os.FileInfo, error) }) (bool, error) 
 // Flags:
 //
 //	devices: @1 1...1 Device or disk image.
-func Diagram(devices ...string) error { return diagram.Print(os.Stdout, devices[0]) }
+func Diagram(devices ...string) error {
+	return diagramCmdWithEnv(defaultRuntimeEnv(), devices...)
+}
+
+func diagramCmdWithEnv(env runtimeEnv, devices ...string) error {
+	env = env.withDefaults()
+	return diagram.Print(env.stdout, devices[0])
+}
 
 // UEFI is a subcommand `vifstab uefi` -- Experimental live firmware correlation; unavailable observations remain unknown.
 //
@@ -217,13 +291,18 @@ func Diagram(devices ...string) error { return diagram.Print(os.Stdout, devices[
 //
 //	operands: @1 2...2 Device identity and mountpoint to correlate.
 func UEFI(operands ...string) error {
+	return uefiCmdWithEnv(defaultRuntimeEnv(), operands...)
+}
+
+func uefiCmdWithEnv(env runtimeEnv, operands ...string) error {
+	env = env.withDefaults()
 	device, mountpoint := operands[0], operands[1]
-	info, err := uefi.Analyze(rules.ActualFS{}, uefi.ActualEFIProvider{}, device, mountpoint)
+	info, err := uefi.Analyze(env.api, env.efiProvider, device, mountpoint)
 	if err != nil {
 		return err
 	}
-	fmt.Print(uefi.FormatReport(info, device))
-	return nil
+	_, err = fmt.Fprint(env.stdout, uefi.FormatReport(info, device))
+	return err
 }
 
 // Manpage is a subcommand `vifstab manpage` -- Generate the manual page explicitly.

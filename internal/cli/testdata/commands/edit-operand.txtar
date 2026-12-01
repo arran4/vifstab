@@ -1,10 +1,8 @@
 Executable regression: edit-operand; default fstab is a build-time fixture.
--- args.json --
+-- ARGS.json --
 ["edit", "bogus"]
--- fstab --
--- stdin --
--- status --
-1
--- stdout --
--- stderr --
+-- FSTAB.txt --
+-- STDERR.txt --
 Error: unexpected arguments: ["bogus"]
+-- STATUS --
+1

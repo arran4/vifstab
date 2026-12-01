@@ -8,16 +8,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
-
-	"golang.org/x/tools/txtar"
 )
 
-// These scenarios exercise the generated binary. Its build-time default points
-// at a fixture in its working directory; bare invocation never reads host fstab.
-func TestExecutableTXTAR(t *testing.T) {
+// TestExecutableSmokeTXTAR exercises a minimal set of compiled-binary E2E
+// smoke scenarios (build-time DefaultFile, piped stdin detection, capture file
+// permissions, and external EDITOR subprocess execution + filesystem effects).
+func TestExecutableSmokeTXTAR(t *testing.T) {
 	binDir := t.TempDir()
 	binary := filepath.Join(binDir, "vifstab")
 	build := exec.Command("go", "build", "-ldflags=-X github.com/arran4/vifstab.DefaultFile=fstab", "-o", binary, "../../cmd/vifstab")
@@ -34,52 +32,59 @@ func TestExecutableTXTAR(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fixtures, err := filepath.Glob("testdata/commands/*.txtar")
+
+	fixtures, err := filepath.Glob("testdata/smoke/*.txtar")
 	if err != nil || len(fixtures) == 0 {
-		t.Fatalf("fixtures: %v", err)
+		t.Fatalf("smoke fixtures: %v", err)
 	}
-	for _, fixture := range fixtures {
-		t.Run(filepath.Base(fixture), func(t *testing.T) {
-			archive, err := txtar.ParseFile(fixture)
+	for _, fixturePath := range fixtures {
+		t.Run(filepath.Base(fixturePath), func(t *testing.T) {
+			raw, err := os.ReadFile(fixturePath)
 			if err != nil {
 				t.Fatal(err)
 			}
-			sections := map[string][]byte{}
-			for _, file := range archive.Files {
-				if _, exists := sections[file.Name]; exists {
-					t.Fatalf("duplicate section %s", file.Name)
-				}
-				sections[file.Name] = file.Data
+			fx, err := parseCLIFixture(raw)
+			if err != nil {
+				t.Fatalf("parse fixture: %v", err)
 			}
-			var args []string
-			if err := json.Unmarshal(sections["args.json"], &args); err != nil {
-				t.Fatal(err)
-			}
-			// JSON string sections embed nested TXTAR without introducing
-			// section delimiters into the outer executable fixture.
-			for _, name := range []string{"stdin", "stdout", "stderr"} {
-				if data, ok := sections[name+".json"]; ok {
-					var value string
-					if err := json.Unmarshal(data, &value); err != nil {
-						t.Fatal(err)
-					}
-					sections[name] = []byte(value)
-				}
-			}
+
 			dir := t.TempDir()
 			fstab := filepath.Join(dir, "fstab")
-			if err := os.WriteFile(fstab, sections["fstab"], 0640); err != nil {
-				t.Fatal(err)
+			if fx.HasFstab {
+				if err := os.WriteFile(fstab, fx.Fstab, 0640); err != nil {
+					t.Fatal(err)
+				}
 			}
-			before, err := os.Stat(fstab)
-			if err != nil {
-				t.Fatal(err)
+			var before os.FileInfo
+			if fx.HasFstab {
+				before, err = os.Stat(fstab)
+				if err != nil {
+					t.Fatal(err)
+				}
 			}
+
 			marker := filepath.Join(dir, "launched.json")
-			command := exec.Command(binary, args...)
+			command := exec.Command(binary, fx.Args...)
 			command.Dir = dir
-			command.Stdin = bytes.NewReader(sections["stdin"])
-			command.Env = []string{"PATH=" + binDir, "HOME=", "XDG_CACHE_HOME=", "USER=fixture", "VISUAL=" + probe, "EDITOR=" + probe, "TMPDIR=" + dir, "VIFSTAB_PROBE=" + marker, "VIFSTAB_EDITOR_EXIT=" + strings.TrimSpace(string(sections["editor-exit"]))}
+			command.Stdin = bytes.NewReader(fx.Stdin)
+			env := []string{
+				"PATH=" + binDir,
+				"HOME=",
+				"XDG_CACHE_HOME=",
+				"USER=fixture",
+				"VISUAL=" + probe,
+				"EDITOR=" + probe,
+				"TMPDIR=" + dir,
+				"VIFSTAB_PROBE=" + marker,
+				"VIFSTAB_EDITOR_EXIT=" + fx.EditorExit,
+			}
+			if fx.HasEditorWrite {
+				env = append(env, "VIFSTAB_EDITOR_WRITE="+string(fx.EditorWrite))
+			} else if len(fx.EditorAppend) > 0 {
+				env = append(env, "VIFSTAB_EDITOR_APPEND="+string(fx.EditorAppend))
+			}
+			command.Env = env
+
 			var stdout, stderr bytes.Buffer
 			command.Stdout, command.Stderr = &stdout, &stderr
 			status := 0
@@ -90,14 +95,12 @@ func TestExecutableTXTAR(t *testing.T) {
 				}
 				status = exit.ExitCode()
 			}
-			wantStatus, err := strconv.Atoi(strings.TrimSpace(string(sections["status"])))
-			if err != nil {
-				t.Fatal(err)
+			if status != fx.Status || !bytes.Equal(stdout.Bytes(), fx.Stdout) || !bytes.Equal(stderr.Bytes(), fx.Stderr) {
+				t.Fatalf("status %d want %d\nstdout: %q\nwant: %q\nstderr: %q\nwant: %q",
+					status, fx.Status, stdout.String(), string(fx.Stdout), stderr.String(), string(fx.Stderr))
 			}
-			if status != wantStatus || stdout.String() != string(sections["stdout"]) || stderr.String() != string(sections["stderr"]) {
-				t.Fatalf("status %d want %d\nstdout: %q\nwant: %q\nstderr: %q\nwant: %q", status, wantStatus, stdout.String(), sections["stdout"], stderr.String(), sections["stderr"])
-			}
-			if string(sections["editor"]) == "yes\n" {
+
+			if fx.Editor {
 				data, err := os.ReadFile(marker)
 				if err != nil {
 					t.Fatalf("editor did not launch: %v", err)
@@ -112,45 +115,66 @@ func TestExecutableTXTAR(t *testing.T) {
 				if child.UID != os.Geteuid() || child.GID != os.Getegid() || len(child.Args) != 2 || child.Args[0] != "--" || !strings.HasPrefix(child.Args[1], dir+"/vifstab-") {
 					t.Fatalf("unexpected editor credentials or arguments: %+v", child)
 				}
+				// Verify no editor temp files leaked in TMPDIR.
+				if leftover, err := filepath.Glob(filepath.Join(dir, "vifstab-*")); err != nil || len(leftover) != 0 {
+					t.Fatalf("editor temp files leaked: %v (err=%v)", leftover, err)
+				}
 			} else {
 				if _, err := os.Stat(marker); !errors.Is(err, fs.ErrNotExist) {
 					t.Fatalf("unexpected subprocess: %v", err)
 				}
-				after, err := os.Stat(fstab)
-				if err != nil {
-					t.Fatal(err)
-				}
-				content, err := os.ReadFile(fstab)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !os.SameFile(before, after) || before.Mode() != after.Mode() || !before.ModTime().Equal(after.ModTime()) || !bytes.Equal(content, sections["fstab"]) {
-					t.Fatal("read-only route modified fstab")
-				}
-				files, err := os.ReadDir(dir)
-				wantFiles := 1
-				if data, ok := sections["capture.json"]; ok {
-					wantFiles = 2
-					var expected string
-					if err := json.Unmarshal(data, &expected); err != nil {
+				if fx.HasFstab && !fx.HasExpected {
+					after, err := os.Stat(fstab)
+					if err != nil {
 						t.Fatal(err)
 					}
-					archive, err := os.ReadFile(filepath.Join(dir, "case.txtar"))
-					if err != nil || string(archive) != expected {
-						t.Fatalf("capture artifact mismatch: %v\ngot %q\nwant %q", err, archive, expected)
+					content, err := os.ReadFile(fstab)
+					if err != nil {
+						t.Fatal(err)
 					}
-					info, err := os.Stat(filepath.Join(dir, "case.txtar"))
-					if err != nil || info.Mode().Perm() != 0600 {
-						t.Fatalf("capture permissions: %v, %v", info, err)
+					if !os.SameFile(before, after) || before.Mode() != after.Mode() || !before.ModTime().Equal(after.ModTime()) || !bytes.Equal(content, fx.Fstab) {
+						t.Fatal("read-only route modified fstab")
 					}
 				}
-				if err != nil || len(files) != wantFiles {
-					t.Fatalf("unexpected files: %v, %v", files, err)
+			}
+
+			if fx.HasExpected {
+				content, err := os.ReadFile(fstab)
+				if err != nil {
+					t.Fatalf("read expected fstab: %v", err)
 				}
-				for _, file := range files {
-					if file.Name() != "fstab" && (wantFiles != 2 || file.Name() != "case.txtar") {
-						t.Fatalf("unexpected file %s", file.Name())
-					}
+				if !bytes.Equal(content, fx.ExpectedFstab) {
+					t.Fatalf("fstab content = %q, want %q", string(content), string(fx.ExpectedFstab))
+				}
+			}
+			if fx.HasExpectedMod {
+				info, err := os.Stat(fstab)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if uint32(info.Mode().Perm()) != fx.ExpectedMode {
+					t.Fatalf("fstab mode = %04o, want %04o", info.Mode().Perm(), fx.ExpectedMode)
+				}
+			}
+			archivePath := filepath.Join(dir, "backup", "fstab,v")
+			switch fx.BackupExpect {
+			case "present":
+				if _, err := os.Stat(archivePath); err != nil {
+					t.Fatalf("expected RCS archive at %s: %v", archivePath, err)
+				}
+			case "absent":
+				if _, err := os.Stat(archivePath); !errors.Is(err, fs.ErrNotExist) {
+					t.Fatalf("expected absent RCS archive at %s, got err=%v", archivePath, err)
+				}
+			}
+			if fx.HasCapture {
+				archive, err := os.ReadFile(filepath.Join(dir, "case.txtar"))
+				if err != nil || !bytes.Equal(archive, fx.Capture) {
+					t.Fatalf("capture artifact mismatch: %v\ngot %q\nwant %q", err, string(archive), string(fx.Capture))
+				}
+				info, err := os.Stat(filepath.Join(dir, "case.txtar"))
+				if err != nil || info.Mode().Perm() != 0600 {
+					t.Fatalf("capture permissions: %v, %v", info, err)
 				}
 			}
 		})

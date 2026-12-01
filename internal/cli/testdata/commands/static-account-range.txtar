@@ -1,0 +1,17 @@
+Regression (#199): static verification honors full Linux uint32 UID/GID range and rejects sentinel/overflow.
+-- ARGS.json --
+["verify", "--static", "--file", "-"]
+-- STDIN.txt --
+tmpfs /a tmpfs uid=4294967294,gid=0 0 0
+tmpfs /b tmpfs uid=4294967295,gid=4294967296 0 0
+-- STDOUT.txt --
+Static verification: live observations are unchecked/unknown.
+Validation issues found:
+ - [info] Kernel filesystem support unknown: metadata unavailable (Line: tmpfs /a tmpfs uid=4294967294,gid=0 0 0)
+ - [info] Unable to determine if user 4294967294 exists (Line: tmpfs /a tmpfs uid=4294967294,gid=0 0 0)
+ - [info] Unable to determine if group 0 exists (Line: tmpfs /a tmpfs uid=4294967294,gid=0 0 0)
+ - [info] Kernel filesystem support unknown: metadata unavailable (Line: tmpfs /b tmpfs uid=4294967295,gid=4294967296 0 0)
+ - [error] Invalid value '4294967295' for tmpfs mount option 'uid' on line 2, must be between 0 and 4294967294 (Line: tmpfs /b tmpfs uid=4294967295,gid=4294967296 0 0)
+ - [error] Invalid value '4294967296' for tmpfs mount option 'gid' on line 2, must be between 0 and 4294967294 (Line: tmpfs /b tmpfs uid=4294967295,gid=4294967296 0 0)
+-- STATUS --
+1

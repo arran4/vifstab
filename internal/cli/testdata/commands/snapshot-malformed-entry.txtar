@@ -1,12 +1,12 @@
 Compiled, isolated support/verification regression: snapshot-malformed-entry.
--- args.json --
+-- ARGS.json --
 ["verify", "--snapshot", "-"]
--- fstab --
--- stdin.json --
+-- FSTAB.txt --
+-- STDIN.quote --
 "-- input/etc/fstab --\nbad\n"
--- status --
+-- STDOUT.txt --
+Snapshot verification: missing observations remain unknown; only recorded host data is used.
+Validation issues found:
+ - [error] Line 1 has less than 6 fields (Line: bad)
+-- STATUS --
 1
--- stdout.json --
-"Snapshot verification: missing observations remain unknown; only recorded host data is used.\nValidation issues found:\n - [error] Line 1 has less than 6 fields (Line: bad)\n"
--- stderr.json --
-""

@@ -1,0 +1,21 @@
+Executable regression: edit-abort; verifies unchanged source and absent backup on quit.
+-- ARGS.json --
+["edit", "--backup-dir", "backup"]
+-- FSTAB.txt --
+bad
+-- EDITOR_APPEND.txt --
+# unsaved
+-- STDIN.txt --
+q
+-- STDOUT.txt --
+Validation issues found:
+ - [error] Line 1 has less than 6 fields (Line: bad)
+What now? (e)dit again, (c)ontinue and save anyway, (q)uit without saving: Aborted.
+-- EXPECTED_FSTAB.txt --
+bad
+-- EXPECTED_MODE --
+0640
+-- BACKUP --
+absent
+-- EDITOR --
+yes

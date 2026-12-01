@@ -1,12 +1,9 @@
 Executable regression: format-explicit-stdin; default fstab is a build-time fixture.
--- args.json --
+-- ARGS.json --
 ["format", "--file", "-"]
--- fstab --
+-- FSTAB.txt --
 # file
--- stdin --
+-- STDIN.txt --
 # pipe
--- status --
-0
--- stdout --
+-- STDOUT.txt --
 # pipe
--- stderr --

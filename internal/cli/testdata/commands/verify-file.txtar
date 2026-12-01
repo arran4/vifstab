@@ -1,10 +1,6 @@
 Executable regression: verify-file; default fstab is a build-time fixture.
--- args.json --
+-- ARGS.json --
 ["verify", "--file", "fstab"]
--- fstab --
--- stdin --
--- status --
-0
--- stdout --
+-- FSTAB.txt --
+-- STDOUT.txt --
 Validation successful.
--- stderr --

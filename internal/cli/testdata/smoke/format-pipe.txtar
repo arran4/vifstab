@@ -1,12 +1,9 @@
 Executable regression: format-pipe; default fstab is a build-time fixture.
--- args.json --
+-- ARGS.json --
 ["format"]
--- fstab --
+-- FSTAB.txt --
 # file
--- stdin --
+-- STDIN.txt --
 none /mnt tmpfs defaults 0 0
--- status --
-0
--- stdout --
+-- STDOUT.txt --
 none  /mnt  tmpfs  defaults  0  0
--- stderr --

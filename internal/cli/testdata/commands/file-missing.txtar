@@ -1,10 +1,8 @@
 Executable regression: file-missing; default fstab is a build-time fixture.
--- args.json --
+-- ARGS.json --
 ["verify", "--file", "missing"]
--- fstab --
--- stdin --
--- status --
-1
--- stdout --
--- stderr --
+-- FSTAB.txt --
+-- STDERR.txt --
 Error: verify failed: open fstab "missing" for verification: open text input metadata missing: no such file or directory
+-- STATUS --
+1

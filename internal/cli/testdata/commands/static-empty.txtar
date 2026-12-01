@@ -1,12 +1,7 @@
 Compiled, isolated support/verification regression: static-empty.
--- args.json --
+-- ARGS.json --
 ["verify", "--static"]
--- fstab --
--- stdin.json --
-""
--- status --
-0
--- stdout.json --
-"Static verification: live observations are unchecked/unknown.\nValidation successful.\n"
--- stderr.json --
-""
+-- FSTAB.txt --
+-- STDOUT.txt --
+Static verification: live observations are unchecked/unknown.
+Validation successful.
