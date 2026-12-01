@@ -37,6 +37,5 @@ mount filesystems or gain privileges. Unavailable observations must stay unknown
 
 For non-sensitive rule mistakes, use the normal bug template with a synthetic
 fixture. For snapshot submissions, read [privacy guidance](docs/CAPTURE-PRIVACY.md).
-Maintainer settings checks are tracked separately in
-[workflow security](docs/WORKFLOW-SECURITY.md); this file does not assert that
+Repository workflow gates live under `.github/workflows/`; this file does not assert that
 private reporting or any repository setting has already been enabled.

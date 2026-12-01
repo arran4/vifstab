@@ -48,16 +48,15 @@ Build a local binary and use an explicitly selected harmless file:
 ```sh
 go build -o ./vifstab ./cmd/vifstab
 printf '# synthetic configuration\n' > example.fstab
-./vifstab --verify --file ./example.fstab
+./vifstab verify --file ./example.fstab
+./vifstab verify --static --file ./example.fstab
+./vifstab format --file ./example.fstab
 ```
 
-These commands match this branch's legacy CLI. **Bare invocation opens an
-editor.** Verification does not save the selected fstab, but the live verifier
-can read local metadata. For reproducible tests, prefer injected fixtures.
-The generated verification-first CLI in [PR #182](https://github.com/arran4/vifstab/pull/182)
-and capture/static/snapshot support in [PR #174](https://github.com/arran4/vifstab/pull/174)
-are separate review work until merged; use the documentation for the exact
-revision you run. Do not run proposed flags on an older binary by assumption.
+Verification (including bare invocation) is read-only and does not save the
+selected fstab, though live verification reads local host metadata unless
+`--static` or `--snapshot` is selected. For reproducible tests, prefer injected
+fixtures.
 
 Editing/in-place formatting and RCS remain experimental while save identity,
 concurrency and metadata work is reviewed (#153–#156). The legacy diagram path
@@ -91,4 +90,4 @@ decisions remain with the owner.
 
 Fork PR checks use a read-only token and no retained checkout credentials. A
 maintainer must review changes before running privileged manual automation or
-publishing from that revision. See [workflow security](docs/WORKFLOW-SECURITY.md).
+publishing from that revision. See [SECURITY.md](SECURITY.md) for policy boundaries.

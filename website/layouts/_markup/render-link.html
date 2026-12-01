@@ -1,9 +1,17 @@
 {{- $dest := .Destination -}}
-{{- if and (not (findRE "^[a-zA-Z][a-zA-Z0-9+.-]*:" $dest)) (strings.HasSuffix $dest ".md") -}}
-  {{- with .Page.GetPage $dest -}}
-    {{- $dest = .RelPermalink -}}
-  {{- else -}}
-    {{- errorf "Unresolved documentation link %q in %s" $dest .Page.Path -}}
+{{- if not (findRE "^[a-zA-Z][a-zA-Z0-9+.-]*:" $dest) -}}
+  {{- $parts := split $dest "#" -}}
+  {{- $target := index $parts 0 -}}
+  {{- $frag := "" -}}
+  {{- if gt (len $parts) 1 -}}
+    {{- $frag = printf "#%s" (delimit (after 1 $parts) "#") -}}
+  {{- end -}}
+  {{- if strings.HasSuffix $target ".md" -}}
+    {{- with .Page.GetPage $target -}}
+      {{- $dest = printf "%s%s" .RelPermalink $frag -}}
+    {{- else -}}
+      {{- errorf "Unresolved documentation link %q in %s" $dest .Page.Path -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 <a href="{{ $dest | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text | safeHTML }}</a>

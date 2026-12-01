@@ -20,6 +20,18 @@ Bare invocation verifies `/etc/fstab` without changing it. No elevation is
 performed automatically. Live observations reflect the current host; static
 verification does not query host devices, accounts or supported filesystems.
 
+Try an isolated example without root privileges or touching your system fstab:
+
+```sh
+printf 'tmpfs /mnt/demo tmpfs size=64M 0 0\n' > example.fstab
+./vifstab verify --static --file example.fstab
+./vifstab format --file example.fstab
+```
+
+The first command checks the configuration; the second prints aligned text.
+Neither changes the input file. For installation and binary downloads, see
+[Installation](docs/INSTALLATION.md).
+
 ## What you can do
 
 | Command | Purpose |
@@ -39,7 +51,7 @@ Validation cannot guarantee bootability or runtime mount behaviour.
 
 ## Documentation
 
-[Online user guide](https://arran4.github.io/vifstab/) (once Pages is deployed).
+[Online user guide](https://arran4.github.io/vifstab/).
 
 - [Usage and safety](docs/USER-GUIDE.md)
 - [Save behaviour](docs/SAVE-SAFETY.md)
