@@ -40,3 +40,21 @@ func TestReaderTargetObservation(t *testing.T) {
 		})
 	}
 }
+
+type namedReader struct {
+	*strings.Reader
+	name string
+}
+
+func (n namedReader) Name() string { return n.name }
+
+func TestVerifyAndLintReaderIgnoresNamedReaderWithoutExplicitTarget(t *testing.T) {
+	api := &targetObservationAPI{}
+	issues, err := VerifyAndLintReader(namedReader{Reader: strings.NewReader("# empty\n"), name: "/etc/fstab"}, api)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(api.paths) != 0 || len(issues) != 0 {
+		t.Fatalf("anonymous VerifyAndLintReader inferred host target from Name(): paths=%v issues=%v", api.paths, issues)
+	}
+}

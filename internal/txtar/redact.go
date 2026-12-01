@@ -101,9 +101,9 @@ func (r *redactor) alias(ref string) string {
 	return r.identity(kind, value)
 }
 func (r *redactor) path(p string) string {
-	// Public role paths affect partition-role validation and contain no personal data.
+	// Public role paths affect partition-role and system-fstab validation and contain no personal data.
 	switch p {
-	case "", "/", "/boot", "/efi", "/boot/efi", "none":
+	case "", "/", "/boot", "/efi", "/boot/efi", "/etc/fstab", "none":
 		return p
 	}
 	if strings.HasPrefix(p, "/dev/") {
@@ -261,6 +261,7 @@ func sortedKeys[V any](m map[string]V) []string {
 }
 func (r *redactor) observations(o Observations) Observations {
 	out := o
+	out.TargetPath = r.path(o.TargetPath)
 	out.Files = map[string]rules.ExistState{}
 	for _, k := range sortedKeys(o.Files) {
 		out.Files[r.path(k)] = o.Files[k]
@@ -280,6 +281,25 @@ func (r *redactor) observations(o Observations) Observations {
 	out.Resolved = map[string]string{}
 	for _, k := range sortedKeys(o.Resolved) {
 		out.Resolved[r.reference(k)] = r.reference(o.Resolved[k])
+	}
+	if len(o.FileInfo) > 0 {
+		out.FileInfo = make(map[string]RecordedFileInfo, len(o.FileInfo))
+		for _, k := range sortedKeys(o.FileInfo) {
+			info := o.FileInfo[k]
+			if info.UID != nil {
+				if redUID, err := strconv.Atoi(r.account(strconv.Itoa(*info.UID))); err == nil {
+					info.UID = &redUID
+				}
+			}
+			if info.GID != nil {
+				if redGID, err := strconv.Atoi(r.account(strconv.Itoa(*info.GID))); err == nil {
+					info.GID = &redGID
+				}
+			}
+			info.ResolvedPath = r.path(info.ResolvedPath)
+			info.SystemFstabResolved = r.path(info.SystemFstabResolved)
+			out.FileInfo[r.path(k)] = info
+		}
 	}
 	if out.InventoryError != "" {
 		out.InventoryError = "capture inventory unavailable (details redacted)"

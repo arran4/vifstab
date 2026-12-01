@@ -27,14 +27,92 @@ type Manifest struct {
 	Redacted *bool  `json:"redacted"`
 }
 
+// RecordedFileInfo preserves target-file metadata and symlink role across
+// capture and offline replay without falling back to the host filesystem.
+type RecordedFileInfo struct {
+	State               rules.ExistState `json:"state"`
+	Mode                uint32           `json:"mode,omitempty"`
+	UID                 *int             `json:"uid,omitempty"`
+	GID                 *int             `json:"gid,omitempty"`
+	HasWriteACL         *bool            `json:"has_write_acl,omitempty"`
+	ResolvedPath        string           `json:"resolved_path,omitempty"`
+	IsSymlink           bool             `json:"is_symlink,omitempty"`
+	ParentSymlink       bool             `json:"parent_symlink,omitempty"`
+	SystemFstabAlias    bool             `json:"system_fstab_alias,omitempty"`
+	SystemFstabResolved string           `json:"system_fstab_resolved,omitempty"`
+	ResolutionState     rules.ExistState `json:"resolution_state,omitempty"`
+}
+
+func toRecordedFileInfo(info rules.FileInfoResult) RecordedFileInfo {
+	var uid, gid *int
+	if info.UID != nil {
+		v := *info.UID
+		uid = &v
+	}
+	if info.GID != nil {
+		v := *info.GID
+		gid = &v
+	}
+	var acl *bool
+	if info.HasWriteACL != nil {
+		v := *info.HasWriteACL
+		acl = &v
+	}
+	return RecordedFileInfo{
+		State:               info.State,
+		Mode:                uint32(info.Mode),
+		UID:                 uid,
+		GID:                 gid,
+		HasWriteACL:         acl,
+		ResolvedPath:        info.ResolvedPath,
+		IsSymlink:           info.IsSymlink,
+		ParentSymlink:       info.ParentSymlink,
+		SystemFstabAlias:    info.SystemFstabAlias,
+		SystemFstabResolved: info.SystemFstabResolved,
+		ResolutionState:     info.ResolutionState,
+	}
+}
+
+func (r RecordedFileInfo) toRuleFileInfo() rules.FileInfoResult {
+	var uid, gid *int
+	if r.UID != nil {
+		v := *r.UID
+		uid = &v
+	}
+	if r.GID != nil {
+		v := *r.GID
+		gid = &v
+	}
+	var acl *bool
+	if r.HasWriteACL != nil {
+		v := *r.HasWriteACL
+		acl = &v
+	}
+	return rules.FileInfoResult{
+		State:               r.State,
+		Mode:                fs.FileMode(r.Mode),
+		UID:                 uid,
+		GID:                 gid,
+		HasWriteACL:         acl,
+		ResolvedPath:        r.ResolvedPath,
+		IsSymlink:           r.IsSymlink,
+		ParentSymlink:       r.ParentSymlink,
+		SystemFstabAlias:    r.SystemFstabAlias,
+		SystemFstabResolved: r.SystemFstabResolved,
+		ResolutionState:     r.ResolutionState,
+	}
+}
+
 // Observations keeps negative, unknown and permission-denied results separate.
 // Maps use original query strings, translated by one redactor before serialization.
 type Observations struct {
+	TargetPath      string                      `json:"target_path,omitempty"`
 	Files           map[string]rules.ExistState `json:"files,omitempty"`
 	Blocks          map[string]rules.ExistState `json:"blocks,omitempty"`
 	Users           map[string]rules.ExistState `json:"users,omitempty"`
 	Groups          map[string]rules.ExistState `json:"groups,omitempty"`
 	Resolved        map[string]string           `json:"resolved,omitempty"`
+	FileInfo        map[string]RecordedFileInfo `json:"file_info,omitempty"`
 	Filesystems     map[string]bool             `json:"filesystems"`
 	FilesystemError string                      `json:"filesystem_error,omitempty"`
 	InventoryError  string                      `json:"inventory_error,omitempty"`
@@ -213,7 +291,7 @@ func ParseTXTAR(data []byte) (*Snapshot, error) {
 			}
 			for name, raw := range fields {
 				switch strings.ToLower(name) {
-				case "files", "blocks", "users", "groups", "filesystems":
+				case "files", "blocks", "users", "groups", "filesystems", "file_info":
 					var values map[string]json.RawMessage
 					if err := json.Unmarshal(raw, &values); err != nil {
 						return nil, err
@@ -237,6 +315,20 @@ func ParseTXTAR(data []byte) (*Snapshot, error) {
 					if n, err := strconv.Atoi(key); err != nil || n < 0 || strconv.Itoa(n) != key {
 						return nil, fmt.Errorf("invalid account ID %q", key)
 					}
+				}
+			}
+			for key, info := range o.FileInfo {
+				if info.State < rules.Exists || info.State > rules.Unknown {
+					return nil, fmt.Errorf("invalid file_info state for %q", key)
+				}
+				if info.ResolutionState < rules.Exists || info.ResolutionState > rules.Unknown {
+					return nil, fmt.Errorf("invalid file_info resolution_state for %q", key)
+				}
+				if info.UID != nil && !rules.ValidLinuxAccountID(int64(*info.UID)) {
+					return nil, fmt.Errorf("invalid file_info uid for %q", key)
+				}
+				if info.GID != nil && !rules.ValidLinuxAccountID(int64(*info.GID)) {
+					return nil, fmt.Errorf("invalid file_info gid for %q", key)
 				}
 			}
 			s.Observations = o
@@ -393,10 +485,13 @@ func ReplaySnapshot(s *Snapshot) (rules.API, error) {
 			c.Set("block_devices_error", o.InventoryError)
 		}
 	}
-	if s.Fstab != nil {
-		mockFS["etc/fstab"] = &fstest.MapFile{Data: s.Fstab}
-	}
 	api := rules.NewCacheFS(c, mockFS)
+	if s.Observations != nil && len(s.Observations.FileInfo) > 0 {
+		api.FileInfo = make(map[string]rules.FileInfoResult, len(s.Observations.FileInfo))
+		for k, info := range s.Observations.FileInfo {
+			api.FileInfo[k] = info.toRuleFileInfo()
+		}
+	}
 	api.OfflineReplay = true
 	return api, nil
 }
@@ -451,6 +546,22 @@ func (r *recordingAPI) ResolveDevicePath(p string) string {
 	r.observations.Resolved[p] = s
 	return s
 }
+func (r *recordingAPI) GetFileInfo(path string) (rules.FileInfoResult, error) {
+	if r.observations.FileInfo != nil {
+		if info, ok := r.observations.FileInfo[path]; ok {
+			return info.toRuleFileInfo(), nil
+		}
+	}
+	info, err := rules.GetFileInfo(r.API, path)
+	if err != nil {
+		return rules.FileInfoResult{State: rules.Unknown}, err
+	}
+	if r.observations.FileInfo == nil {
+		r.observations.FileInfo = map[string]RecordedFileInfo{}
+	}
+	r.observations.FileInfo[path] = toRecordedFileInfo(info)
+	return info, nil
+}
 func (r *recordingAPI) GetBlockDevices() (rules.BlockDeviceInventory, error) {
 	return r.inventory, r.inventoryErr
 }
@@ -479,7 +590,7 @@ func CaptureSystem(ctx context.Context, api rules.API, fstabPath string, unredac
 	if err != nil {
 		return nil, fmt.Errorf("read fstab: %w", err)
 	}
-	result, err := CaptureReader(ctx, api, f, unredacted)
+	result, err := CaptureReaderTarget(ctx, api, f, fstabPath, unredacted)
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
@@ -492,10 +603,18 @@ func CaptureSystem(ctx context.Context, api rules.API, fstabPath string, unredac
 	return result.Archive, nil
 }
 
-// CaptureReader records production validation and returns its findings alongside
-// the bounded archive. It never treats blocking findings as a capture failure.
-// The caller owns input and may explicitly supply stdin.
+// CaptureReader records production validation for an anonymous stream and
+// returns its findings alongside the bounded archive. It never treats blocking
+// findings as a capture failure and never infers a host target from input.Name().
 func CaptureReader(ctx context.Context, api rules.API, input io.Reader, unredacted bool) (*CaptureResult, error) {
+	return CaptureReaderTarget(ctx, api, input, "", unredacted)
+}
+
+// CaptureReaderTarget records production validation alongside target metadata
+// for an explicit targetPath (empty for anonymous streams such as stdin).
+// It never inspects input.(interface{ Name() string }) because stdin, pipes,
+// editor temporary files, and replay archives must not imply a host file target.
+func CaptureReaderTarget(ctx context.Context, api rules.API, input io.Reader, targetPath string, unredacted bool) (*CaptureResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -506,7 +625,15 @@ func CaptureReader(ctx context.Context, api rules.API, input io.Reader, unredact
 	if len(b) > MaxSectionSize {
 		return nil, fmt.Errorf("fstab exceeds maximum section size")
 	}
-	r := &recordingAPI{API: api, observations: Observations{Files: map[string]rules.ExistState{}, Blocks: map[string]rules.ExistState{}, Users: map[string]rules.ExistState{}, Groups: map[string]rules.ExistState{}, Resolved: map[string]string{}}}
+	r := &recordingAPI{API: api, observations: Observations{
+		TargetPath: targetPath,
+		Files:      map[string]rules.ExistState{},
+		Blocks:     map[string]rules.ExistState{},
+		Users:      map[string]rules.ExistState{},
+		Groups:     map[string]rules.ExistState{},
+		Resolved:   map[string]string{},
+		FileInfo:   map[string]RecordedFileInfo{},
+	}}
 	r.inventory, r.inventoryErr = api.GetBlockDevices()
 	if r.inventoryErr != nil {
 		r.observations.InventoryError = r.inventoryErr.Error()
@@ -516,7 +643,7 @@ func CaptureReader(ctx context.Context, api rules.API, input io.Reader, unredact
 	if err != nil {
 		r.observations.FilesystemError = err.Error()
 	}
-	issues, validationErr := editor.VerifyAndLintReader(bytes.NewReader(b), r)
+	issues, validationErr := editor.VerifyAndLintReaderTarget(bytes.NewReader(b), r, targetPath)
 	// Also retain direct source/target observations for callers using the provider
 	// beyond the initial rule set. These are metadata existence checks only.
 	for _, line := range strings.Split(string(b), "\n") {
