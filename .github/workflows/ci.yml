@@ -189,11 +189,20 @@ jobs:
           cache: true
       - name: Test
         run: go test ./... -v
-      # Test notices using the same toolchain as release and generator.
+      # Test notices and vulnerability scan using the same patched toolchain as release.
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: '1.26.x'
           cache: false
+      - name: Verify patched Go toolchain floor and modules
+        run: |
+          set -euo pipefail
+          ver=$(go env GOVERSION)
+          ver=${ver#go}
+          test "$(printf '%s\n%s\n' '1.26.11' "$ver" | sort -V | head -n1)" = '1.26.11'
+          go mod verify
+      - name: Run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
       - name: Verify reproducible distribution notices
         run: |
           bash scripts/update-notices.sh
@@ -266,6 +275,12 @@ jobs:
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: '1.26.x'
+      - name: Verify patched release Go toolchain
+        run: |
+          set -euo pipefail
+          ver=$(go env GOVERSION)
+          ver=${ver#go}
+          test "$(printf '%s\n%s\n' '1.26.11' "$ver" | sort -V | head -n1)" = '1.26.11'
       - name: Verify distribution license notices
         run: bash scripts/update-notices.sh
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
@@ -314,6 +329,12 @@ jobs:
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: '1.26.x'
+      - name: Verify patched snapshot Go toolchain
+        run: |
+          set -euo pipefail
+          ver=$(go env GOVERSION)
+          ver=${ver#go}
+          test "$(printf '%s\n%s\n' '1.26.11' "$ver" | sort -V | head -n1)" = '1.26.11'
       - name: Verify distribution license notices
         run: bash scripts/update-notices.sh
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
