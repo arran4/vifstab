@@ -51,7 +51,7 @@ Validation cannot guarantee bootability or runtime mount behaviour.
 
 ## Documentation
 
-[Online user guide](https://arran4.github.io/vifstab/) .
+[Online user guide](https://arran4.github.io/vifstab/).
 
 - [Usage and safety](docs/USER-GUIDE.md)
 - [Save behaviour](docs/SAVE-SAFETY.md)
