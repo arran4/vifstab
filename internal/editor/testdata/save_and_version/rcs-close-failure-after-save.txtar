@@ -17,4 +17,4 @@ true
 -- expected/Versioned --
 false
 -- expected/Err --
-rcs update failed: failed to close temporary rcs file: rcs temp close error
+rcs update failed for "/etc/fstab" in "/var/backup": failed to close temporary rcs file "var/backup/rcs-tmp-mock": rcs temp close error

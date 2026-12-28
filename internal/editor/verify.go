@@ -41,7 +41,7 @@ func (m *memoizedAPI) GetSupportedFilesystems() (map[string]bool, error) {
 func VerifyAndLint(cfg config.Config, api rules.API) ([]rules.ValidationIssue, error) {
 	f, err := textinput.Open(cfg.FilePath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read file for verification: %w", err)
+		return nil, fmt.Errorf("open fstab file %q for verification: %w", cfg.FilePath, err)
 	}
 	defer func() {
 		_ = f.Close()
@@ -64,6 +64,9 @@ func VerifyAndLintReaderTarget(r io.Reader, api rules.API, path string) ([]rules
 func verifyAndLintReaderContext(r io.Reader, api rules.API, ctx context.Context) ([]rules.ValidationIssue, error) {
 	entries, err := core.ParseFstab(r)
 	if err != nil {
+		if target := rules.TargetFstabFromContext(ctx); target != "" {
+			return nil, fmt.Errorf("failed to parse fstab file %q: %w", target, err)
+		}
 		return nil, fmt.Errorf("failed to parse: %w", err)
 	}
 	return lintEntriesWithContext(ctx, entries, api)

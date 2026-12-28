@@ -17,4 +17,4 @@ true
 -- expected/Versioned --
 false
 -- expected/Err --
-rcs update failed: failed to create rcs dir: rcs mkdir error
+rcs update failed for "/etc/fstab" in "/var/backup": failed to create rcs dir "/var/backup": rcs mkdir error

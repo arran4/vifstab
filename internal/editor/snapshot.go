@@ -29,15 +29,15 @@ func snapshotDestination(name string, fs FS) (destinationSnapshot, []byte, error
 	if target.info != nil {
 		content, err = fs.ReadFile(target.path)
 		if err != nil {
-			return destinationSnapshot{}, nil, fmt.Errorf("failed to read destination snapshot: %w", err)
+			return destinationSnapshot{}, nil, fmt.Errorf("read destination snapshot %q: %w", target.path, err)
 		}
 	}
 	after, err := resolveTarget(name, fs)
 	if err != nil {
-		return destinationSnapshot{}, nil, fmt.Errorf("failed to verify destination snapshot: %w", err)
+		return destinationSnapshot{}, nil, fmt.Errorf("verify destination snapshot %q: %w", name, err)
 	}
 	if !sameTarget(target, after, fs) {
-		return destinationSnapshot{}, nil, ErrConflict
+		return destinationSnapshot{}, nil, fmt.Errorf("snapshot %q changed while reading: %w", target.path, ErrConflict)
 	}
 	return destinationSnapshot{target: target, digest: sha256.Sum256(content)}, content, nil
 }
@@ -64,10 +64,10 @@ func sameTarget(a, b effectiveTarget, fs FS) bool {
 func (s destinationSnapshot) check(name string, fs FS) error {
 	current, _, err := snapshotDestination(name, fs)
 	if err != nil {
-		return fmt.Errorf("cannot verify destination before saving: %w", err)
+		return fmt.Errorf("verify destination %q before saving: %w", name, err)
 	}
 	if !sameTarget(s.target, current.target, fs) || s.digest != current.digest {
-		return ErrConflict
+		return fmt.Errorf("save destination %q: %w", current.target.path, ErrConflict)
 	}
 	return nil
 }
@@ -88,7 +88,7 @@ func (e *RecoveryError) Unwrap() error { return e.Err }
 func preserveRecovery(content []byte, fs FS) (path string, err error) {
 	f, err := fs.CreateTemp("", "vifstab-recovery-*")
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("create recovery copy: %w", err)
 	}
 	defer func() {
 		if err != nil {
@@ -101,18 +101,18 @@ func preserveRecovery(content []byte, fs FS) (path string, err error) {
 	}
 	if err != nil {
 		_ = f.Close()
-		return "", err
+		return "", fmt.Errorf("write recovery copy %q: %w", f.Name(), err)
 	}
 	if err = f.Chmod(0600); err != nil {
 		_ = f.Close()
-		return "", err
+		return "", fmt.Errorf("chmod recovery copy %q: %w", f.Name(), err)
 	}
 	if err = f.Sync(); err != nil {
 		_ = f.Close()
-		return "", err
+		return "", fmt.Errorf("sync recovery copy %q: %w", f.Name(), err)
 	}
 	if err = f.Close(); err != nil {
-		return "", err
+		return "", fmt.Errorf("close recovery copy %q: %w", f.Name(), err)
 	}
 	return f.Name(), nil
 }

@@ -19,4 +19,4 @@ true
 -- expected/Versioned --
 false
 -- expected/Err --
-rcs update failed: failed to parse rcs file
+rcs update failed for "/etc/fstab" in "/var/backup": failed to parse rcs file "/var/backup/fstab,v":

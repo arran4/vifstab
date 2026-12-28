@@ -9,4 +9,4 @@ false
 -- expected/Versioned --
 false
 -- expected/Err --
-failed to close temporary destination file: close failure
+failed to close temporary destination file "etc/vifstab-tmp-mock" for "/etc/fstab": close failure

@@ -9,4 +9,4 @@ false
 -- expected/Versioned --
 false
 -- expected/Err --
-failed to create temporary destination file: failed to create temp
+failed to create temporary destination file in "/etc" for "/etc/fstab": failed to create temp

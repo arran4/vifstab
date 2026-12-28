@@ -3,8 +3,10 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -88,5 +90,44 @@ func TestReportPropagatesOutputErrors(t *testing.T) {
 				t.Fatalf("level %s, writes %d: %v", level, after, err)
 			}
 		}
+	}
+}
+
+func TestApplicationErrorPreservesOuterContext(t *testing.T) {
+	inner := errors.New("underlying reason")
+	wrapped := fmt.Errorf("verify snapshot %q: %w", "case.txtar", outcome.New(3, inner))
+	err := applicationError(wrapped)
+	var exit *cmd.ErrExitCode
+	if !errors.As(err, &exit) || exit.Code != 3 {
+		t.Fatalf("expected exit code 3, got %v", err)
+	}
+	if !strings.Contains(exit.Error(), "verify snapshot") || !strings.Contains(exit.Error(), "case.txtar") {
+		t.Fatalf("outer wrapper lost: %q", exit.Error())
+	}
+	if !errors.Is(err, inner) {
+		t.Fatalf("underlying error lost: %v", err)
+	}
+}
+
+func TestOperationalDiagnosticsIncludeActionPathAndReason(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing.fstab")
+	err := Verify(missing, "", "", true, false, map[string]bool{"file": true})
+	if err == nil || !strings.Contains(err.Error(), "open fstab file") || !strings.Contains(err.Error(), missing) || !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("verify missing error = %v", err)
+	}
+
+	err = Format(missing, false, "", "", map[string]bool{"file": true})
+	if err == nil || !strings.Contains(err.Error(), "open fstab file") || !strings.Contains(err.Error(), missing) || !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("format missing error = %v", err)
+	}
+
+	err = verifySnapshot(missing)
+	if err == nil || !strings.Contains(err.Error(), "open snapshot") || !strings.Contains(err.Error(), missing) || !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("snapshot missing error = %v", err)
+	}
+
+	err = Diagram(missing)
+	if err == nil || !strings.Contains(err.Error(), "diagram") || !strings.Contains(err.Error(), missing) {
+		t.Fatalf("diagram missing error = %v", err)
 	}
 }

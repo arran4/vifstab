@@ -67,4 +67,4 @@ true
 -- expected/Versioned --
 false
 -- expected/Err --
-rcs update failed: failed to open rcs file: rcs read failure
+rcs update failed for "/etc/fstab" in "/var/backup": failed to read rcs file "/var/backup/fstab,v": rcs read failure

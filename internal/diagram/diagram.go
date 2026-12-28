@@ -74,18 +74,18 @@ func Print(w io.Writer, device string, opts ...any) error {
 			}
 			return printBlockMetadata(w, resolved, inventory, inventoryErr)
 		}
-		return fmt.Errorf("input classification/identity unknown: %w", statErr)
+		return fmt.Errorf("inspect diagram target %q (classification/identity unknown): %w", device, statErr)
 	}
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("input must be a regular disk image or block device")
+		return fmt.Errorf("diagram target %q must be a regular disk image or block device, got %s", device, info.Mode().Type())
 	}
 
 	d, err := deps.OpenImage(device, diskfs.WithOpenMode(diskfs.ReadOnly))
 	if err != nil {
-		return err
+		return fmt.Errorf("open disk image %q: %w", device, err)
 	}
 	if d == nil {
-		return fmt.Errorf("image opener returned no disk")
+		return fmt.Errorf("open disk image %q: image opener returned no disk", device)
 	}
 	if d.Backend != nil {
 		defer func() { _ = d.Close() }()
@@ -95,11 +95,11 @@ func Print(w io.Writer, device string, opts ...any) error {
 	if table == nil {
 		table, err = d.GetPartitionTable()
 		if err != nil {
-			return err
+			return fmt.Errorf("read partition table from %q: %w", device, err)
 		}
 	}
 	if nilPointer(table) || d.Size <= 0 {
-		return fmt.Errorf("image partition table or size unavailable")
+		return fmt.Errorf("read partition table from %q: partition table or size unavailable", device)
 	}
 
 	diskSize := d.Size

@@ -74,7 +74,7 @@ func Update(filePath string, content []byte, config Config, opts ...any) error {
 	}
 
 	if err := fsLayer.MkdirAll(config.Dir, 0700); err != nil {
-		return fmt.Errorf("failed to create rcs dir: %w", err)
+		return fmt.Errorf("failed to create rcs dir %q: %w", config.Dir, err)
 	}
 
 	baseName := filepath.Base(filePath)
@@ -104,17 +104,17 @@ func Update(filePath string, content []byte, config Config, opts ...any) error {
 				Text:     string(content),
 			})
 		} else {
-			return fmt.Errorf("failed to stat rcs file: %w", err)
+			return fmt.Errorf("failed to stat rcs file %q: %w", rcsFilepath, err)
 		}
 	} else {
 		rcsData, err := fsLayer.ReadFile(rcsFilepath)
 		if err != nil {
-			return fmt.Errorf("failed to open rcs file: %w", err)
+			return fmt.Errorf("failed to read rcs file %q: %w", rcsFilepath, err)
 		}
 
 		f, err = rcs.ParseFile(bytes.NewReader(rcsData))
 		if err != nil {
-			return fmt.Errorf("failed to parse rcs file: %w", err)
+			return fmt.Errorf("failed to parse rcs file %q: %w", rcsFilepath, err)
 		}
 
 		headParts := strings.Split(f.Head, ".")
@@ -122,7 +122,7 @@ func Update(filePath string, content []byte, config Config, opts ...any) error {
 			minor := headParts[1]
 			newMinor, err := strconv.Atoi(minor)
 			if err != nil {
-				return fmt.Errorf("failed to parse minor revision %q: %w", minor, err)
+				return fmt.Errorf("failed to parse minor revision %q in rcs file %q: %w", minor, rcsFilepath, err)
 			}
 			newHead := fmt.Sprintf("%s.%d", headParts[0], newMinor+1)
 			f.Head = newHead
@@ -140,42 +140,46 @@ func Update(filePath string, content []byte, config Config, opts ...any) error {
 				Text:     string(content),
 			}}, f.RevisionContents...)
 		} else {
-			return fmt.Errorf("unsupported revision format: %s", f.Head)
+			return fmt.Errorf("unsupported revision format: %s in rcs file %q", f.Head, rcsFilepath)
 		}
 	}
 
 	dir := filepath.Dir(rcsFilepath)
 	tmpDest, writeErr := fsLayer.CreateTemp(dir, "rcs-tmp-*")
 	if writeErr != nil {
-		return fmt.Errorf("failed to create temporary rcs file: %w", writeErr)
+		return fmt.Errorf("failed to create temporary rcs file in %q for %q: %w", dir, rcsFilepath, writeErr)
 	}
 	defer func() { _ = fsLayer.Remove(tmpDest.Name()) }()
 
-	if _, err := tmpDest.Write([]byte(f.String())); err != nil {
+	archiveBytes := []byte(f.String())
+	if n, err := tmpDest.Write(archiveBytes); err != nil || n != len(archiveBytes) {
+		if err == nil {
+			err = io.ErrShortWrite
+		}
 		_ = tmpDest.Close()
-		return fmt.Errorf("failed to write to temporary rcs file: %w", err)
+		return fmt.Errorf("failed to write temporary rcs file %q for %q: %w", tmpDest.Name(), rcsFilepath, err)
 	}
 
 	if err := tmpDest.Chmod(0600); err != nil {
 		_ = tmpDest.Close()
-		return fmt.Errorf("failed to chmod temporary rcs file: %w", err)
+		return fmt.Errorf("failed to chmod temporary rcs file %q: %w", tmpDest.Name(), err)
 	}
 
 	if err := tmpDest.Sync(); err != nil {
 		_ = tmpDest.Close()
-		return fmt.Errorf("failed to sync temporary rcs file: %w", err)
+		return fmt.Errorf("failed to sync temporary rcs file %q: %w", tmpDest.Name(), err)
 	}
 
 	if err := tmpDest.Close(); err != nil {
-		return fmt.Errorf("failed to close temporary rcs file: %w", err)
+		return fmt.Errorf("failed to close temporary rcs file %q: %w", tmpDest.Name(), err)
 	}
 
 	if err := fsLayer.Rename(tmpDest.Name(), rcsFilepath); err != nil {
-		return fmt.Errorf("failed to replace rcs file: %w", err)
+		return fmt.Errorf("failed to replace rcs archive %q from %q: %w", rcsFilepath, tmpDest.Name(), err)
 	}
 
 	if err := fsLayer.SyncDir(dir); err != nil {
-		return fmt.Errorf("failed to sync directory after replacing rcs file: %w", err)
+		return fmt.Errorf("failed to sync directory %q after replacing rcs archive %q: %w", dir, rcsFilepath, err)
 	}
 
 	return nil

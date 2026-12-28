@@ -7,7 +7,7 @@ Executable regression: edit-fail; default fstab is a build-time fixture.
 1
 -- stdout --
 -- stderr --
-Error: edit failed: editor failed: exit status 19
+Error: edit failed: run editor for "fstab": exit status 19
 -- editor --
 yes
 -- editor-exit --

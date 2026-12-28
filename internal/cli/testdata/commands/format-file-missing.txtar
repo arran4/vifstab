@@ -5,4 +5,4 @@ Executable regression: identify missing input and operation.
 -- status --
 1
 -- stderr --
-Error: format failed: open fstab "missing" for formatting: open text input metadata missing: no such file or directory
+Error: format failed: open fstab file "missing" for formatting: open text input metadata missing: no such file or directory

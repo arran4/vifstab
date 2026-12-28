@@ -139,7 +139,7 @@ func TestUpdate_Errors(t *testing.T) {
 				readFileErr: errGeneric,
 			},
 			expectedErr: errGeneric,
-			expectedStr: "failed to open rcs file",
+			expectedStr: "failed to read rcs file",
 		},
 		{
 			name:   "Invalid RCS parse failure",
