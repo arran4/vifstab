@@ -30,6 +30,9 @@ archives:
         info: {owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}'}
       - src: THIRD_PARTY_NOTICES.txt
         info: {owner: root, group: root, mode: 0644, mtime: '{{ .CommitDate }}'}
+checksum:
+  name_template: 'checksums.txt'
+  algorithm: sha256
 
 # A real prerelease is both a GitHub prerelease and a version-tagged OCI image.
 release:
