@@ -32,9 +32,8 @@ reloads systemd. For edit, systemd reload is opt-in; a reload failure does not
 undo a saved file.
 
 The current archive default is the caller's cache directory; different files
-with the same basename need separate backup locations. Current metadata policy
-defaults to strict; supported and best-effort are selectable, but the policy
-is under review. See [save safety](SAVE-SAFETY.md).
+with the same basename need separate backup locations. `--metadata-policy`
+defaults to `best-effort`; `none` is also selectable. See [save safety](SAVE-SAFETY.md).
 
 ## Reporting problems
 
@@ -57,6 +56,5 @@ support or current mount state. Experimental UEFI and diagram reports are not
 a complete boot or storage topology audit.
 
 Planned before recommending real-system editing: recoverable conventional RCS
-history (including original contents), consistent optimistic drift detection,
-best-effort metadata preservation and clearer system-file permission warnings.
+history (including original contents) and clearer system-file permission warnings.
 These are roadmap items, not claims about the current implementation.
