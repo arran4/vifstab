@@ -37,7 +37,7 @@ currently mounted. Linux is the immediate platform; general Linux 7-series
 compatibility is a development goal and other fstab dialects are future work.
 
 The editor is experimental. Validation cannot prevent every boot failure.
-Saving through a symlink preserves the link and replaces its resolved regular-file target. Detected stale edits refuse replacement and retain an edited recovery copy. Metadata preservation defaults to `strict`; `--metadata-policy supported` permits unavailable xattr support, while `best-effort` reports metadata that could not be preserved. The flag applies to `edit` and `format --in-place`, not read-only formatting. RCS archive naming and recoverability remain under review. See docs/SAVE-SAFETY.md.
+Saving through a symlink preserves the link and replaces its resolved regular-file target. Detected stale edits refuse replacement and retain an edited recovery copy. Metadata preservation defaults to `best-effort`, reporting metadata that could not be preserved; `--metadata-policy none` skips metadata copying. The flag applies to `edit` and `format --in-place`, not read-only formatting. RCS archive naming and recoverability remain under review. See docs/SAVE-SAFETY.md.
 Test editing only on disposable copies; maintain an independent backup before changing a real system fstab.
 
 ## OPTIONS AND COMMANDS
