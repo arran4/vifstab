@@ -16,9 +16,8 @@ const (
 type MetadataPolicy string
 
 const (
-	MetadataPolicyStrict     MetadataPolicy = "strict"
-	MetadataPolicySupported  MetadataPolicy = "supported"
 	MetadataPolicyBestEffort MetadataPolicy = "best-effort"
+	MetadataPolicyNone       MetadataPolicy = "none"
 )
 
 type Config struct {
@@ -38,7 +37,7 @@ func GetDefaultConfig(filePath string) (Config, error) {
 		return Config{
 			FilePath:       filePath,
 			SystemdReload:  SystemdReloadWarn,
-			MetadataPolicy: MetadataPolicyStrict,
+			MetadataPolicy: MetadataPolicyBestEffort,
 		}, fmt.Errorf("could not determine user cache directory: %w. Please specify an explicit backup directory via --backup-dir", err)
 	}
 
@@ -46,6 +45,6 @@ func GetDefaultConfig(filePath string) (Config, error) {
 		BackupDir:      backupDir,
 		FilePath:       filePath,
 		SystemdReload:  SystemdReloadWarn,
-		MetadataPolicy: MetadataPolicyStrict,
+		MetadataPolicy: MetadataPolicyBestEffort,
 	}, nil
 }

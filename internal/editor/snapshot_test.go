@@ -356,3 +356,103 @@ func hasRCSArchive(dir string) bool {
 	})
 	return found
 }
+
+func TestSnapshotDetectsUIDGIDDrift(t *testing.T) {
+	fsLayer := &mockFS{
+		mfs:  fstest.MapFS{"etc/fstab": {Data: []byte("# orig\n"), Mode: 0640}},
+		uids: map[string]int{"etc/fstab": 0},
+		gids: map[string]int{"etc/fstab": 0},
+	}
+	snap, _, err := snapshotDestination("/etc/fstab", fsLayer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fsLayer.uids["etc/fstab"] = 1000
+	if err := snap.check("/etc/fstab", fsLayer); !errors.Is(err, ErrConflict) {
+		t.Fatalf("expected ErrConflict on UID drift, got %v", err)
+	}
+}
+
+func TestEditInteractiveConflictPrintDiffRetainAndQuit(t *testing.T) {
+	t.Run("print diff then retain", func(t *testing.T) {
+		dest := filepath.Join(t.TempDir(), "fstab")
+		if err := os.WriteFile(dest, []byte("# original\n"), 0640); err != nil {
+			t.Fatal(err)
+		}
+		var out, errOut bytes.Buffer
+		err := EditAndLint(config.Config{FilePath: dest}, &mockAPI{}, Dependencies{
+			FS:        osFS{},
+			Input:     strings.NewReader("p\nd\nr\n"),
+			Output:    &out,
+			ErrOutput: &errOut,
+			Editor: func(path string) error {
+				if err := os.WriteFile(dest, []byte("# external\n"), 0640); err != nil {
+					t.Fatal(err)
+				}
+				return os.WriteFile(path, []byte("# edited line\n"), 0600)
+			},
+		})
+		var recovery *RecoveryError
+		if !errors.Is(err, ErrConflict) || !errors.As(err, &recovery) {
+			t.Fatalf("expected conflict with recovery copy, got %v", err)
+		}
+		defer func() { _ = os.Remove(recovery.Path) }()
+		outStr := out.String()
+		if !strings.Contains(outStr, "# edited line") {
+			t.Fatalf("expected print output, got %q", outStr)
+		}
+		if !strings.Contains(outStr, "-# original") || !strings.Contains(outStr, "+# edited line") {
+			t.Fatalf("expected diff output, got %q", outStr)
+		}
+	})
+
+	t.Run("quit discards recovery without touching destination", func(t *testing.T) {
+		dest := filepath.Join(t.TempDir(), "fstab")
+		if err := os.WriteFile(dest, []byte("# original\n"), 0640); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		err := EditAndLint(config.Config{FilePath: dest}, &mockAPI{}, Dependencies{
+			FS:     osFS{},
+			Input:  strings.NewReader("q\n"),
+			Output: &out,
+			Editor: func(path string) error {
+				if err := os.WriteFile(dest, []byte("# external\n"), 0640); err != nil {
+					t.Fatal(err)
+				}
+				return os.WriteFile(path, []byte("# edited\n"), 0600)
+			},
+		})
+		if !errors.Is(err, ErrConflict) {
+			t.Fatalf("expected ErrConflict, got %v", err)
+		}
+		var recovery *RecoveryError
+		if errors.As(err, &recovery) {
+			t.Fatalf("quit should not report recovery copy: %v", err)
+		}
+		got, _ := os.ReadFile(dest)
+		if string(got) != "# external\n" {
+			t.Fatalf("destination modified: %q", got)
+		}
+	})
+}
+
+func TestCommitEditPartialSaveTruthfulDiagnostics(t *testing.T) {
+	fsLayer := &syncFailFS{mockFS: newCommitTestFS()}
+	var out, errOut bytes.Buffer
+	cfg := config.Config{FilePath: "/etc/fstab"}
+	_, err := commitEditSnapshot(cfg, []byte("new"), true, Dependencies{
+		FS:        fsLayer,
+		Output:    &out,
+		ErrOutput: &errOut,
+	}, nil)
+	if err == nil {
+		t.Fatal("expected SyncDir error")
+	}
+	if strings.Contains(out.String(), "Saved successfully.") {
+		t.Fatalf("must not claim Saved successfully on post-save error: %q", out.String())
+	}
+	if !strings.Contains(errOut.String(), "was replaced, but post-save durability or history failed") {
+		t.Fatalf("expected truthful partial-save warning, got %q", errOut.String())
+	}
+}

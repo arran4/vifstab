@@ -73,8 +73,8 @@ func (c *Edit) Execute(args []string) (err error) {
 	fs.StringVar(&c.systemdReload, "systemdReload", c.systemdReload, "Post-save systemd handling: auto, warn or never.")
 	fs.StringVar(&c.systemdReload, "systemd-reload", c.systemdReload, "Post-save systemd handling: auto, warn or never.")
 
-	fs.StringVar(&c.metadataPolicy, "metadataPolicy", c.metadataPolicy, "Metadata preservation policy for save operations: strict, supported or best-effort.")
-	fs.StringVar(&c.metadataPolicy, "metadata-policy", c.metadataPolicy, "Metadata preservation policy for save operations: strict, supported or best-effort.")
+	fs.StringVar(&c.metadataPolicy, "metadataPolicy", c.metadataPolicy, "Metadata preservation policy for save operations: best-effort or none.")
+	fs.StringVar(&c.metadataPolicy, "metadata-policy", c.metadataPolicy, "Metadata preservation policy for save operations: best-effort or none.")
 
 	remainingArgs, dashDashSeen, err = parseGoFlags(fs, args, c.commandPath())
 	if err != nil {
@@ -158,7 +158,7 @@ func (c *RootCmd) NewEdit() *Edit {
 
 	set.StringVar(&v.systemdReload, "systemd-reload", "warn", "Post-save systemd handling: auto, warn or never.")
 
-	set.StringVar(&v.metadataPolicy, "metadata-policy", "strict", "Metadata preservation policy for save operations: strict, supported or best-effort.")
+	set.StringVar(&v.metadataPolicy, "metadata-policy", "best-effort", "Metadata preservation policy for save operations: best-effort or none.")
 	set.Usage = v.Usage
 
 	v.CommandAction = func(c *Edit) error {
