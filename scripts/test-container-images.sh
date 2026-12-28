@@ -39,6 +39,7 @@ image=ghcr.io/arran4/vifstab:snapshot-amd64
 run=(docker run --pull never --rm --network none --cap-drop ALL
      --security-opt no-new-privileges --read-only)
 mount=(--mount "type=bind,src=$tmp/fixtures,dst=/fixtures,readonly")
+"${run[@]}" --entrypoint /bin/sh "$image" -c 'command -v vi && command -v nano && test "$(id -u)" = 65532'
 "${run[@]}" "$image" --help > "$tmp/help" 2>&1
 grep -q verify "$tmp/help"
 "${run[@]}" "$image" version > "$tmp/version"
