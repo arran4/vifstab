@@ -283,6 +283,7 @@ jobs:
           test "$(printf '%s\n%s\n' '1.26.11' "$ver" | sort -V | head -n1)" = '1.26.11'
       - name: Verify distribution license notices
         run: bash scripts/update-notices.sh
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Tag commit for release (workflow_dispatch)
         if: github.event_name == 'workflow_dispatch'
@@ -337,6 +338,7 @@ jobs:
           test "$(printf '%s\n%s\n' '1.26.11' "$ver" | sort -V | head -n1)" = '1.26.11'
       - name: Verify distribution license notices
         run: bash scripts/update-notices.sh
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Tag commit for release (workflow_dispatch)
         if: github.event_name == 'workflow_dispatch'

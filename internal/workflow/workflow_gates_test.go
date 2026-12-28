@@ -186,12 +186,15 @@ func TestReleaseAndSnapshotSafetyGates(t *testing.T) {
 			t.Fatalf("goreleaser-snapshot missing %q", req)
 		}
 	}
+	if !strings.Contains(snapshot, "docker/setup-qemu-action") {
+		t.Fatal("goreleaser-snapshot must install QEMU before multi-arch container builds")
+	}
 
 	release := jobs["goreleaser"]
 	if release == "" {
 		t.Fatal("missing goreleaser job")
 	}
-	for _, req := range []string{"packages: write", "registry: ghcr.io", "needs: [route, golangci, go-test, go-vet, prepare-release-tag]", "1.26.11"} {
+	for _, req := range []string{"packages: write", "registry: ghcr.io", "needs: [route, golangci, go-test, go-vet, prepare-release-tag]", "1.26.11", "docker/setup-qemu-action"} {
 		if !strings.Contains(release, req) {
 			t.Errorf("goreleaser job missing %q", req)
 		}
